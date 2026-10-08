@@ -292,7 +292,7 @@ function flowRoute(f, S, by) {
       const cc = { x: 2 * c.x - (a.x + b.x) / 2, y: 2 * c.y - (a.y + b.y) / 2 };  // the curve passes through the center
       segs.push({ w: .5, node: start, from: a, at: k => bez({ p0: a, c: cc, p2: b }, k) });
     }
-    segs.push({ w: 1, at: k => bez(G, k), end: G.p2 });
+    segs.push({ w: 1, at: k => bez(G, k), end: G.p2, edge: E[i] });
   }
   return segs;
 }
@@ -303,7 +303,7 @@ function routeAt(segs, u) {
     const sg = segs[i];
     if (x <= sg.w + 1e-9 || i === segs.length - 1) {
       const k = clamp01(x / sg.w), pt = sg.at(k);
-      return sg.node ? { x: pt.x, y: pt.y, node: sg.node, from: sg.from, k, inside: Math.min(1, k * 4, (1 - k) * 4) } : { x: pt.x, y: pt.y, inside: 0 };
+      return sg.node ? { x: pt.x, y: pt.y, node: sg.node, from: sg.from, k, inside: Math.min(1, k * 4, (1 - k) * 4) } : { x: pt.x, y: pt.y, edge: sg.edge, inside: 0 };
     }
     x -= sg.w;
   }
@@ -1345,12 +1345,25 @@ class Stage {
         mk('circle', { cx: tp.x, cy: tp.y, r: (6 - k) * k0 * scale, fill: col, opacity: op * (.4 - k * .1) * (1 - pt.inside) }, g);
       }
       this.packet(pt, k0, col, scale, op);
+      const w = f.label && j === 0 ? textW(String(f.label), ls, 600) + ls * 1.2 : 0;
+      if (pt.edge) this.clearLabel(pt, w || 18 * k0, S);
       if (f.label && j === 0) {
-        const w = textW(String(f.label), ls, 600) + ls * 1.2, lo = op * (1 - pt.inside);
+        const lo = op * (1 - pt.inside);
         mk('rect', { x: pt.x - w / 2, y: pt.y - ls * 3.1, width: w, height: ls * 1.7, rx: ls * .85, fill: col, opacity: lo }, g);
         mk('text', { x: pt.x, y: pt.y - ls * 2.25, 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': ls, 'font-weight': 600, fill: th.bg, 'font-family': SANS, opacity: lo }, g).textContent = f.label;
       }
     }
+  }
+  // A packet (and its label) passing an arrow's own label chip: the chip fades out of the way, then comes back.
+  clearLabel(pt, w, S) {
+    const C = this.C, e = C.by[pt.edge], s = S[pt.edge], n = this.nodes[pt.edge];
+    if (!s || !s.label || !n || !n.lg) return;
+    const g = edgeGeom(e, S, C.by);
+    if (!g) return;
+    const r = labelRect(e, g, s.label), reach = (w + r[2] - r[0]) / 2 + 6;
+    const d = Math.hypot(pt.x - (r[0] + r[2]) / 2, pt.y - (r[1] + r[3]) / 2);
+    const near = 1 - smooth(reach, reach + 40, d);
+    if (near > 0) n.lg.setAttribute('opacity', ((+n.lg.getAttribute('opacity') || 1) * (1 - .9 * near)).toFixed(3));
   }
   // Between two linked flows the packet glides into the component, waits while its outline fills, and glides out.
   hold(f, t, S, col) {

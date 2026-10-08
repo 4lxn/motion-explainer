@@ -96,8 +96,8 @@ else
   echo "FAIL note titles"; printf '%s\n' "$out" | sed 's/^/     /'; fail=1
 fi
 out=$("$ROOT/bin/motion" build "$ROOT/test/flow.scene.js" "$tmp/flow.html" 2>&1 || true)
-if printf '%s\n' "$out" | grep -q '^test-pass 7' && ! printf '%s\n' "$out" | grep -q '^error'; then
-  echo "ok   flow packets hand off through components (7 checks)"
+if printf '%s\n' "$out" | grep -q '^test-pass 9' && ! printf '%s\n' "$out" | grep -q '^error'; then
+  echo "ok   flow packets hand off through components and clear arrow labels (9 checks)"
 else
   echo "FAIL flow hand-off"; printf '%s\n' "$out" | grep -E '^(error|test-pass)' | sed 's/^/     /'; fail=1
 fi

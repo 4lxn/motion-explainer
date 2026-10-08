@@ -4,7 +4,7 @@ Motion.scene({ title: 'Flow hand-off', elements: [
   { id: 'a', type: 'box', x: 300, y: 450, label: 'Browser' },
   { id: 'b', type: 'box', x: 800, y: 450, label: 'API' },
   { id: 'c', type: 'box', x: 1300, y: 450, label: 'Database' },
-  { id: 'a1', type: 'arrow', from: 'a', to: 'b' },
+  { id: 'a1', type: 'arrow', from: 'a', to: 'b', label: 'HTTP' },
   { id: 'a2', type: 'arrow', from: 'b', to: 'c' },
 ], steps: [
   { title: 'chained', say: 'Two flows through b.', do: [{ show: ['a', 'b', 'c', 'a1', 'a2'] }, { flow: 'a1' }, { pulse: 'c', dur: .8 }, { flow: 'a2' }] },
@@ -35,6 +35,11 @@ document.addEventListener('DOMContentLoaded', () => {
   ok('the packet never vanishes at the hand-off', gaps.every(n => n === 1), gaps);
   const m = flows[2], inside = core(m.t0 + (m.t1 - m.t0) / 2);
   ok('a multi-arrow flow passes through the shared box', inside.length === 1 && inB(inside[0]), inside);
+  const chip = () => +p.stage.nodes.a1.lg.getAttribute('opacity');
+  core(m.t0 + .2 * (m.t1 - m.t0));
+  ok('an arrow label fades while a packet passes over it', chip() < .3, chip());
+  core(m.t0 + .02 * (m.t1 - m.t0));
+  ok('the label is back once the packet has moved on', chip() > .9, chip());
   const land = flows[3];
   core(land.t1 + .2);
   ok('a landing leaves a ripple after the flow ends', p.stage.gfx.querySelectorAll('circle').length > 0);
