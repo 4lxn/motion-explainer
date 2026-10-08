@@ -37,7 +37,8 @@ usage:
                                            <name>.voice/; the next build embeds it. Default: the native
                                            voices for the scene's language (English af_heart; Spanish
                                            ef_dora, em_alex, em_santa); several voices = a picker
-  motion doctor                            check Chrome, openssl and the optional voice setup
+  motion doctor                            check Chrome, openssl, an end-to-end build, and the optional
+                                           record (ffmpeg, node 22+) and voice setup
   motion --version
 EOF
 }
