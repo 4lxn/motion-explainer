@@ -106,6 +106,14 @@ Report in one or two lines: what it explains, the path, and the controls hint:
 **Space** play/pause · **← →** step · scroll or pinch to zoom · drag to pan ·
 double-click a box to zoom into it · **?** all keys. `#N` in the URL opens step N.
 
+## 6. Video (only when the user asks for a video, clip or GIF)
+
+```sh
+"$APP/bin/motion" record "$OUT/<slug>.html"                 # $OUT/<slug>.mp4, narration included
+"$APP/bin/motion" record "$OUT/<slug>.html" clip.mp4 3-6    # just steps 3 to 6
+"$APP/bin/motion" record "$OUT/<slug>.html" demo.gif        # silent GIF for READMEs
+```
+
 ## Anti-patterns
 
 - ❌ Animating what one sentence answers. Answer in chat instead.

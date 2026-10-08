@@ -142,6 +142,14 @@ Elements inside a `frame` count as contained, like inside a `zone`.
 `motion shot file.html 3@1.5` captures step 3 at 1.5 s in, to check motion
 (packets in flight, stagger) that rest-state screenshots can't show.
 
+## Video (`motion record`)
+
+`motion record file.html [out.mp4|.webm|.gif] [N-M]` drives one headless Chrome frame by frame (seek, paint,
+capture), so the video matches the player exactly, then encodes with `ffmpeg`. MP4 and WebM get the
+narration mixed in at each step (first voice, or `MOTION_VOICE=name`); GIF is silent and 960 px wide
+(`MOTION_GIF_WIDTH`). `N-M` records steps N to M. `MOTION_FPS` (30, GIF 15), `MOTION_SCALE=2` for 3200x2000.
+Needs `ffmpeg` and Node 22+.
+
 ## Voice (`motion voice`, optional)
 
 Narrates each step's `say` text with a local text-to-speech model and embeds the audio in the HTML.

@@ -180,6 +180,7 @@ motion build my-topic.scene.js       # inline everything into my-topic.html, the
 motion shot  my-topic.html           # one PNG with every step (add 4 or 4@1.5 for one step, mid-motion)
 motion open  my-topic.html           # chromeless 1440x900 window
 motion voice my-topic.scene.js       # narrate, then build again
+motion record my-topic.html          # my-topic.mp4 with narration (or .gif / .webm; add 3-6 for steps 3 to 6)
 motion doctor                        # check the setup
 ```
 
@@ -226,7 +227,7 @@ Only to install. Building, linting, narrating and playing all run locally, and t
 
 <details>
 <summary><b>How do I share one?</b></summary>
-Send the <code>.html</code> file, or host it anywhere static (these demos are on GitHub Pages). Silent explainers are about 100 KB; narration adds roughly 1 MB per voice.
+Send the <code>.html</code> file, or host it anywhere static (these demos are on GitHub Pages). Silent explainers are about 100 KB; narration adds roughly 1 MB per voice. For places that only play video (X, LinkedIn, Slack), <code>motion record</code> turns it into an MP4 with the narration, a WebM, or a GIF; pass a step range like <code>3-6</code> for a short clip. Needs <code>ffmpeg</code> and Node 22+.
 </details>
 
 <details>

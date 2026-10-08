@@ -30,6 +30,9 @@ usage:
   motion shot  <file.html> [step[@sec]]    PNG of every step's rest on one sheet; or one step full size,
                                            optionally <sec> seconds into it (3@1.5) to check motion
   motion open  <file.html> [WxH]           open in a chromeless app window (default 1440x900)
+  motion record <file.html> [out] [N-M]    video of the explainer: out.mp4 (default), .webm or .gif;
+                                           N-M records only steps N to M; narration is mixed in.
+                                           MOTION_FPS (30; gif 15), MOTION_SCALE=2, MOTION_VOICE=name
   motion voice <name.scene.js> [voice,...] [speed]  narrate every step with the local Kokoro model into
                                            <name>.voice/; the next build embeds it. Default: the native
                                            voices for the scene's language (English af_heart; Spanish
@@ -196,6 +199,25 @@ cmd_shot() {
   echo "$png"
 }
 
+cmd_record() {
+  f=$(abspath "$1")
+  [ -f "$f" ] || die "no such file: $1"
+  out=${f%.html}.mp4 range=""
+  for a in "${2:-}" "${3:-}"; do
+    case "$a" in
+      '') ;;
+      *.mp4|*.webm|*.gif) out=$(abspath "$a") ;;
+      *[!0-9-]*|-*|*-|*-*-*) die "want an output file (.mp4, .webm, .gif) or a step range like 3-6, got '$a'" ;;
+      *) range=$a ;;
+    esac
+  done
+  need_chrome
+  command -v ffmpeg >/dev/null || die "record needs ffmpeg (macOS: brew install ffmpeg; Debian/Ubuntu: apt install ffmpeg)"
+  command -v node >/dev/null || die "record needs node 22 or newer"
+  case "$out" in *.gif) fps=${MOTION_FPS:-15} ;; *) fps=${MOTION_FPS:-30} ;; esac
+  node "$ROOT/tools/record.mjs" "$CHROME" "$f" "$out" "$fps" "${MOTION_SCALE:-1}" $range
+}
+
 cmd_open() {
   f=$(abspath "$1")
   [ -f "$f" ] || die "no such file: $1"
@@ -278,6 +300,8 @@ cmd_doctor() {
   command -v ffmpeg >/dev/null || missing="$missing ffmpeg"
   [ -x "$v/venv/bin/python" ] || missing="$missing venv"
   for m in kokoro-v1.0.int8.onnx voices-v1.0.bin; do [ -f "$v/$m" ] || missing="$missing $m"; done
+  if command -v ffmpeg >/dev/null && node -e 'process.exit(typeof WebSocket === "function" ? 0 : 1)' 2>/dev/null; then ok "record (optional): ready"
+  else opt "record (optional): needs ffmpeg and node 22+" "macOS: brew install ffmpeg node; Debian/Ubuntu: apt install ffmpeg, plus Node 22 from nodejs.org"; fi
   if [ -z "$missing" ]; then ok "voice (optional): ready"
   else opt "voice (optional): missing$missing" "REFERENCE.md, Voice"; fi
   [ "$bad" = 0 ] && echo "ready" || return 1
@@ -291,7 +315,7 @@ esac
 cmd=$1
 shift
 case "$cmd" in
-  build|voice|check|shot|open|new) [ $# -ge 1 ] || fail_usage "$cmd needs a file" ;;
+  build|voice|check|shot|open|new|record) [ $# -ge 1 ] || fail_usage "$cmd needs a file" ;;
   *) fail_usage "unknown command '$cmd'" ;;
 esac
 case "$cmd" in
@@ -301,4 +325,5 @@ case "$cmd" in
   check) cmd_check "$@" ;;
   shot) cmd_shot "$@" ;;
   open) cmd_open "$@" ;;
+  record) cmd_record "$@" ;;
 esac

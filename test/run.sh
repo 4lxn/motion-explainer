@@ -111,6 +111,35 @@ else
   echo "FAIL zoom-in lint"; printf '%s\n' "missing: $missing" "$out" | sed 's/^/     /'; fail=1
 fi
 
+# record: a narrated starter becomes an MP4 with the right length, size and an audio track, and a GIF.
+if command -v ffmpeg >/dev/null && command -v ffprobe >/dev/null; then
+  mkdir -p "$tmp/rec" && (cd "$tmp/rec" && "$ROOT/bin/motion" new talk > /dev/null)
+  python3 -c 'import wave, sys
+w = wave.open(sys.argv[1], "wb"); w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000); w.writeframes(b"\0\0" * 16000); w.close()' "$tmp/rec/one.wav"
+  ffmpeg -v error -y -i "$tmp/rec/one.wav" -c:a aac "$tmp/rec/one.m4a"
+  mkdir -p "$tmp/rec/talk.voice"
+  node -e 'const fs = require("fs"), s = JSON.parse(fs.readFileSync(0, "utf8")).steps;
+    const src = "data:audio/mp4;base64," + fs.readFileSync(process.argv[1]).toString("base64");
+    console.log("Motion.voice = " + JSON.stringify({ af_heart: s.map(x => ({ dur: 1, say: x.say, src })) }) + ";");' "$tmp/rec/one.m4a" \
+    < <(node "$ROOT/tools/narration.mjs" "$tmp/rec/talk.scene.js") > "$tmp/rec/talk.voice/voice.js"
+  "$ROOT/bin/motion" build "$tmp/rec/talk.scene.js" > /dev/null 2>&1
+  want=$(node -e 'process.stdout.write(process.argv[1])' "$(grep -o '^duration [0-9.]*' <("$ROOT/bin/motion" check "$tmp/rec/talk.html") | cut -d' ' -f2)")
+  MOTION_FPS=10 "$ROOT/bin/motion" record "$tmp/rec/talk.html" > /dev/null 2>&1
+  MOTION_FPS=5 "$ROOT/bin/motion" record "$tmp/rec/talk.html" "$tmp/rec/talk.gif" 2 > /dev/null 2>&1
+  got=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$tmp/rec/talk.mp4" 2>/dev/null)
+  size=$(ffprobe -v error -select_streams v -show_entries stream=width,height -of csv=p=0 "$tmp/rec/talk.mp4" 2>/dev/null)
+  aud=$(ffprobe -v error -select_streams a -show_entries stream=codec_name -of csv=p=0 "$tmp/rec/talk.mp4" 2>/dev/null)
+  if [ "${size%,}" = "1600,1000" ] && [ "$aud" = "aac" ] && node -e 'process.exit(Math.abs(process.argv[1] - process.argv[2]) < .2 ? 0 : 1)' "$got" "$want" && [ -s "$tmp/rec/talk.gif" ]; then
+    echo "ok   record: MP4 with narration (${got}s of ${want}s), GIF of one step"
+  else
+    echo "FAIL record (size '$size', audio '$aud', duration '$got' vs '$want')"; fail=1
+  fi
+  out=$("$ROOT/bin/motion" record "$tmp/rec/talk.html" 9-12 2>&1 || true)
+  printf '%s\n' "$out" | grep -q 'out of range; the explainer has steps 1-2' && echo "ok   record rejects a step range past the end" || { echo "FAIL record range"; printf '%s\n' "$out"; fail=1; }
+else
+  echo "skip record (no ffmpeg)"
+fi
+
 # CLI: help is not an error, unknown commands are named, sizes are strict.
 M="$ROOT/bin/motion"
 if "$M" --help | grep -q '^usage:' && "$M" | grep -q '^usage:'; then echo "ok   help on stdout, exit 0"; else echo "FAIL help"; fail=1; fi
