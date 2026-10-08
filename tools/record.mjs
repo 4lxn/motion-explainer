@@ -118,5 +118,5 @@ try { proc.kill('SIGKILL'); } catch {}
 if (enc.status !== 0) die('ffmpeg failed');
 const size = (fs.statSync(out).size / 1e6).toFixed(1);
 process.exitCode = 0;
-console.log(`recorded ${out} (${dur}s, ${frames} frames at ${fps} fps, ${W * scale}x${H * scale}${audio.length ? `, ${audio.length} narration clips` : ''}, ${size} MB)`);
+console.log(`recorded ${out} (${dur}s, ${frames} frames at ${fps} fps, ${kind === 'gif' ? `${Number(process.env.MOTION_GIF_WIDTH) || 960}px wide` : `${W * scale}x${H * scale}`}${audio.length ? `, ${audio.length} narration clips` : ''}, ${size} MB)`);
 process.exit(0);  // the Chrome child handle would otherwise keep node alive
