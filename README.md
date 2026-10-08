@@ -107,6 +107,8 @@ Run `motion doctor` (plugin installs put `motion` on Claude's PATH) or `~/.claud
 | An algorithm, step by step | *"animate quicksort on [7, 2, 9, 4, 1, 8]"* |
 | An idea that changes over time | *"show why retries without jitter overload a server after an outage"* |
 | What went wrong | *"walk through yesterday's outage as an animation, failure path first"* |
+| Lots of graphics, quickly | *"make it cinematic: how a CDN serves an image"* (rich mode: every step gets a graphic) |
+| Your own screenshots | *"explain this dashboard using ./dashboard.png, zoom into the alerts panel"* (embedded with an `image` element) |
 | Lots of graphics | *"explain a login flow: icon on every box, a terminal mockup for the curl call, a latency chart, zoom into the auth service, hud theme"* ([result](https://4lxn.github.io/motion-explainer/login-flow.html)) |
 | A product or tool | *"explain what Microsoft Access is and its main features, narrated in Spanish"* |
 | Onboarding | *"explain our deploy pipeline to a new engineer, with a step for every stage"* |
@@ -216,7 +218,7 @@ error step 2: unknown id 'dbb'. Did you mean 'db'?
 error js: Uncaught ReferenceError: lable is not defined (my-topic.scene.js:14)
 ```
 
-Elements: boxes, circles, text, arrows, zones, notes, code panels, icons, charts, terminal, browser and window mockups, kinetic titles, particles. Actions: `show`, `hide`, `set`, `move`, `flow`, `focus`, `camera`, `pulse`, `line` and more. The full format is in [REFERENCE.md](REFERENCE.md).
+Elements: boxes, circles, text, arrows, zones, notes, code panels, icons, charts, images (your own screenshots and diagrams, embedded at build), terminal, browser and window mockups, kinetic titles, particles. Actions: `show`, `hide`, `set`, `move`, `flow`, `focus`, `camera`, `pulse`, `line` and more. The full format is in [REFERENCE.md](REFERENCE.md).
 
 ## FAQ
 

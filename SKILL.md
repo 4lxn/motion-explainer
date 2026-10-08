@@ -55,8 +55,16 @@ Then rewrite it for the topic: keep the structure that fits, replace every eleme
 - Show movement with `flow` packets along arrows; use `focus` to point; `camera` for
   "look closer here" moments; `minZoom` insides for "what's inside this box".
 - Graphic resources (REFERENCE.md: icons, `title`, `frame`, `chart`, `particles`, kinetic
-  text, `glow`, `hud`) only where they carry meaning: an icon names a box, a chart shows a
+  text, `glow`, `hud`, `image`) only where they carry meaning: an icon names a box, a chart shows a
   number that matters. Decoration never replaces the point.
+- **Rich mode.** When the user asks for "rich", "cinematic", "lots of graphics", "make it pop" or
+  names graphics, every step gets at least one resource that carries its point: an icon on every
+  box, a `frame` mockup for any command, page or app, a `chart` for any number, a `camera` zoom
+  into the most important component (with `minZoom` insides), a kinetic `title` to open and close,
+  `theme: 'hud'` or `backdrop: 'glow'`, and `particles` only on the first and last steps.
+- **Images.** When the user gives a screenshot, logo or diagram file, show it with an `image`
+  element (`src` relative to the scene file; the build embeds it). Copy the file next to the scene
+  in `$OUT` first. Never fetch images from the web: the page has to work offline.
 - For algorithms, run the algorithm in the scene's JS and push steps from it.
 - Write in the user's language. No external URLs, fonts or scripts (the CSP blocks them anyway).
 

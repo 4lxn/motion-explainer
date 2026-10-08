@@ -140,6 +140,19 @@ else
   echo "skip record (no ffmpeg)"
 fi
 
+# Images: local files are embedded; missing files, remote URLs and unknown formats fail the build.
+out=$("$ROOT/bin/motion" build "$ROOT/test/image.scene.js" "$tmp/image.html" 2>&1 || true)
+if printf '%s\n' "$out" | grep -q '^test-pass 4' && printf '%s\n' "$out" | grep -q '^OK: no issues'; then echo "ok   image: embedded, fitted, clipped, captioned"
+else echo "FAIL image"; printf '%s\n' "$out" | sed 's/^/     /'; fail=1; fi
+bad=0
+for src in missing.png https://example.com/a.png logo.bmp; do
+  touch "$tmp/logo.bmp"
+  printf "Motion.scene({ title: 't', elements: [{ id: 'i', type: 'image', src: '%s', x: 800, y: 450 }], steps: [{ title: 's', do: [{ show: 'i' }] }] });\n" "$src" > "$tmp/img-bad.scene.js"
+  "$ROOT/bin/motion" build "$tmp/img-bad.scene.js" > "$tmp/img-bad.log" 2>&1 && bad=1
+  grep -qE "image not found|remote images|use a png" "$tmp/img-bad.log" || bad=1
+done
+[ $bad = 0 ] && echo "ok   image: missing, remote and unknown files fail with a reason" || { echo "FAIL image errors"; cat "$tmp/img-bad.log"; fail=1; }
+
 # CLI: help is not an error, unknown commands are named, sizes are strict.
 M="$ROOT/bin/motion"
 if "$M" --help | grep -q '^usage:' && "$M" | grep -q '^usage:'; then echo "ok   help on stdout, exit 0"; else echo "FAIL help"; fail=1; fi

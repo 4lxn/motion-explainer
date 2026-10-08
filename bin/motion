@@ -119,6 +119,30 @@ cmd_check() {
   if [ "$w" -gt 0 ]; then echo "OK with $w warning(s)"; else echo "OK: no issues"; fi
 }
 
+# Local images a scene names (src: 'shot.png', next to the scene) become data: URIs in Motion.assets, so the
+# page stays one offline file. Paths are read from the scene text; the scene itself never runs here.
+embed_images() {
+  dir=$(dirname "$1")
+  list=$(grep -oE "src: *['\"][^'\"]+['\"]" "$1" | sed -E "s/^src: *['\"]//; s/['\"]$//" | grep -v '^data:' | sort -u || true)
+  [ -n "$list" ] || return 0
+  printf '\nMotion.assets = {'
+  sep=""
+  while IFS= read -r a; do
+    case "$a" in http://*|https://*|//*) die "image '$a': the page works offline, so remote images can't load; save it next to the scene" ;; esac
+    [ -f "$dir/$a" ] || die "image not found: '$a' (paths are relative to $dir)"
+    case $(printf '%s' "$a" | tr 'A-Z' 'a-z') in
+      *.png) mime=image/png ;; *.jpg|*.jpeg) mime=image/jpeg ;; *.gif) mime=image/gif ;; *.webp) mime=image/webp ;; *.svg) mime=image/svg+xml ;;
+      *) die "image '$a': use a png, jpg, gif, webp or svg file" ;;
+    esac
+    [ "$(wc -c < "$dir/$a")" -gt 3000000 ] && echo "warn image '$a' is over 3 MB; the page will be heavy" >&2
+    printf '%s"%s":"data:%s;base64,%s"' "$sep" "$(printf '%s' "$a" | sed 's/\\/\\\\/g; s/"/\\"/g')" "$mime" "$(openssl base64 -A < "$dir/$a")"
+    sep=","
+  done <<EOF
+$list
+EOF
+  printf '};\n'
+}
+
 cmd_build() {
   src=$(abspath "$1")
   [ -f "$src" ] || die "no such file: $1"
@@ -135,6 +159,8 @@ cmd_build() {
   [ -f "$voice" ] && { printf '\n'; tr -d '\r' < "$voice"; } > "$tmp/voice"
   vhash=""
   [ -s "$tmp/voice" ] && vhash=" 'sha256-$(sha "$tmp/voice")'"
+  embed_images "$src" > "$tmp/assets"
+  [ -s "$tmp/assets" ] && vhash="$vhash 'sha256-$(sha "$tmp/assets")'"
   # Hash-based CSP: only these exact inline blocks may run, and nothing loads from the network.
   csp="default-src 'none'; script-src 'sha256-$(sha "$tmp/js")'$vhash 'sha256-$(sha "$tmp/scene")'; style-src 'sha256-$(sha "$tmp/css")'; img-src data:; media-src data:"
   {
@@ -146,6 +172,7 @@ cmd_build() {
     printf '<style>'; cat "$tmp/css"; printf '</style>\n</head>\n<body>\n'
     printf '<script>'; cat "$tmp/js"; printf '</script>\n'
     [ -s "$tmp/voice" ] && { printf '<script>'; cat "$tmp/voice"; printf '</script>\n'; }
+    [ -s "$tmp/assets" ] && { printf '<script>'; cat "$tmp/assets"; printf '</script>\n'; }
     printf '<script>'; cat "$tmp/scene"; printf '</script>\n</body>\n</html>\n'
   } > "$out.tmp"
   mv "$out.tmp" "$out"

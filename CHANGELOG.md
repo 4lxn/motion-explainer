@@ -6,6 +6,8 @@ All notable changes. Versions follow [semver](https://semver.org): a scene that 
 
 ### Added
 - `motion record`: MP4, WebM or GIF of an explainer, narration mixed in; `N-M` records a step range.
+- `image` element: a local png, jpg, gif, webp or svg (screenshot, logo, diagram), embedded at build so the page stays offline; `fit`, `radius`, caption. Remote URLs, missing files and other formats fail the build with the reason.
+- Rich mode in the skill: "rich", "cinematic" or naming graphics gets a graphic on every step.
 
 ### Changed
 - An arrow's label chip fades out of the way while a flow packet passes over it.

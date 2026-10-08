@@ -152,11 +152,11 @@ function wrap(str, maxw, size, weight, mono) {
 const widest = (lines, size, weight, mono) => Math.max(0, ...lines.map(l => textW(l, size, weight, mono)));
 
 /* ---------- elements ---------- */
-const LAYER = { zone: 0, frame: 0, particles: 0, arrow: 1, box: 2, circle: 2, code: 2, icon: 2, chart: 2, note: 3, text: 3, title: 3 };
+const LAYER = { zone: 0, frame: 0, particles: 0, arrow: 1, box: 2, circle: 2, code: 2, icon: 2, chart: 2, image: 2, note: 3, text: 3, title: 3 };
 // Arrows normally sit under boxes; zoomed-in arrows sit with the boxes, so they draw over the box they are inside.
 const layerOf = e => e.layer ?? (e.type === 'arrow' && e.minZoom ? 2 : LAYER[e.type]);
 const ENTRY = { box: 'pop', circle: 'pop', arrow: 'draw', text: 'up', note: 'up', zone: 'fade', code: 'fade', icon: 'pop',
-  title: 'words', frame: 'fade', chart: 'grow', particles: 'fade' };
+  title: 'words', frame: 'fade', chart: 'grow', particles: 'fade', image: 'zoom' };
 const KINETIC = new Set(['type', 'words', 'scramble']);
 const CONTAINERS = new Set(['zone', 'frame']);
 const KINDS = { chart: ['bar', 'line', 'spark'], frame: ['window', 'terminal', 'browser', 'phone'], particles: ['drift', 'rise', 'burst'] };
@@ -181,6 +181,7 @@ function norm(d) {
     e.lines = e.lines || []; e.size = e.size || 16; e.mono = e.mono ?? (e.kind === 'terminal' || e.kind === 'window');
   }
   if (t === 'chart') { e.kind = e.kind || 'bar'; e.w = e.w ?? 440; e.h = e.h ?? 260; e.data = e.data || []; e.labels = e.labels || []; }
+  if (t === 'image') { e.w = e.w ?? 480; e.h = e.h ?? 300; e.radius = e.radius ?? 12; e.fit = e.fit || 'contain'; }
   if (t === 'particles') { e.w = e.w ?? 600; e.h = e.h ?? 400; e.n = e.n || 40; e.mode = e.mode || 'drift'; e.size = e.size || 2.5; e.speed = e.speed ?? 1; }
   e.tone = e.tone || (t === 'text' || t === 'icon' ? 'fg' : t === 'zone' ? 'muted' : t === 'title' || t === 'chart' || t === 'particles' ? 'accent' : 'plain');
   return e;
@@ -261,7 +262,7 @@ function bbox(e, s, S) {
     const x0 = e.align === 'start' ? s.x : e.align === 'end' ? s.x - s.w : s.x - s.w / 2;
     return [x0, y - s.h / 2, x0 + s.w, y + s.h / 2];
   }
-  return [s.x - s.w / 2, y - s.h / 2, s.x + s.w / 2, y + s.h / 2];
+  return [s.x - s.w / 2, y - s.h / 2, s.x + s.w / 2, y + (e.type === 'image' && s.label ? s.h / 2 + 34 : s.h / 2)];
 }
 function endPt(ref, S) {
   if (Array.isArray(ref)) return { x: ref[0], y: ref[1] };
@@ -397,6 +398,11 @@ function compile(spec) {
       say('warn', 0, `'${e.id}': '${e.icon}' is not a known icon, so it is drawn as text`);
     }
     if (e.type === 'chart' && !e.data.length) say('error', 0, `chart '${e.id}' has no data`);
+    if (e.type === 'image') {
+      if (!e.src) say('error', 0, `image '${e.id}' has no src`);
+      else if (!imageSrc(e.src)) say('error', 0, `image '${e.id}': '${e.src}' is not embedded; use a local file next to the scene and build with motion build`);
+      if (!['contain', 'cover'].includes(e.fit)) say('warn', 0, `image '${e.id}': unknown fit '${e.fit}' (use contain, cover)`);
+    }
     const kinds = KINDS[e.type], kind = e.type === 'particles' ? e.mode : e.kind;
     if (kinds && !kinds.includes(kind)) say('warn', 0, `${e.type} '${e.id}': unknown ${e.type === 'particles' ? 'mode' : 'kind'} '${kind}' (use ${kinds.join(', ')})`);
   }
@@ -632,6 +638,9 @@ function entryDur(fx, str) {
 
 // Kokoro ids read as names in the picker: ef_dora -> Dora, af_heart -> Heart.
 const voiceName = n => n.replace(/^[a-z][fm]_/, '').replace(/^./, c => c.toUpperCase());
+
+// `motion build` embeds local image files as Motion.assets = { 'shot.png': 'data:image/png;base64,...' }.
+const imageSrc = src => String(src).startsWith('data:image/') ? src : (window.Motion && window.Motion.assets || {})[src] || null;
 
 // `motion voice` embeds Motion.voice = { voiceName: [one clip per step] }; a bare array is one unnamed voice.
 function voiceSets() {
@@ -901,6 +910,12 @@ class Stage {
       n.kick = text({ 'text-anchor': e.align, 'font-weight': 700, 'letter-spacing': '.18em' });
       n.lab = text({ 'text-anchor': e.align, 'font-size': e.size, 'font-weight': e.weight, 'letter-spacing': '-.02em' });
       n.bar = mk('rect', { rx: 3 }, g);
+    } else if (e.type === 'image') {
+      const clip = mk('clipPath', { id: `clip${this.uid}-${e.id}` }, this.svg.querySelector('defs'));
+      n.clip = mk('path', {}, clip);
+      n.img = mk('image', { href: imageSrc(e.src) || '', preserveAspectRatio: e.fit === 'cover' ? 'xMidYMid slice' : 'xMidYMid meet', 'clip-path': `url(#clip${this.uid}-${e.id})` }, g);
+      n.body = mk('path', { fill: 'none' }, g);
+      n.lab = text({ 'font-size': 15, 'font-weight': 500 });
     } else if (e.type === 'icon') {
       n.hl = mk('circle', { r: e.size * .72, fill: 'none', 'stroke-width': 3, filter: this.glow }, g);
       n.iconp = mk('path', Object.assign({ transform: `translate(${-e.size / 2},${-e.size / 2}) scale(${e.size / 24})` }, ICONSTYLE), g);
@@ -1049,6 +1064,19 @@ class Stage {
       n.bar.setAttribute('height', T.bar);
       n.bar.setAttribute('width', Math.max(0, bw));
       n.bar.setAttribute('fill', css(tc));
+    } else if (e.type === 'image') {
+      const d = roundRect(-s.w / 2, -s.h / 2, s.w, s.h, e.radius);
+      if (n.key !== s.w + ',' + s.h) {
+        n.key = s.w + ',' + s.h;
+        n.clip.setAttribute('d', d); n.body.setAttribute('d', d);
+        for (const [k, v] of [['x', -s.w / 2], ['y', -s.h / 2], ['width', s.w], ['height', s.h]]) n.img.setAttribute(k, v);
+      }
+      n.body.setAttribute('stroke', css(mix(tc, rgb(th, s.hlTone), s.hl)));
+      n.body.setAttribute('stroke-width', 1.4 + s.hl * 2);
+      const lab = s.label == null ? '' : String(s.label);
+      if (n.lab.textContent !== lab) n.lab.textContent = lab;
+      n.lab.setAttribute('y', s.h / 2 + 22);
+      n.lab.setAttribute('fill', css(hex(th.dim)));
     } else if (e.type === 'icon') {
       if (n.nk !== s.name) { n.nk = s.name; n.iconp.setAttribute('d', MOTION_ICONS[s.name] || ''); }
       n.iconp.setAttribute('stroke', css(tc));
