@@ -1,40 +1,262 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="icon" href="data:,">
-<title>motion-explainer demos</title>
-<style>
-  :root { color-scheme: dark; --bg: #0d0f12; --fg: #e8eaed; --dim: #9aa0a6; --card: #16191e; --line: #2a2f36; --accent: #4c9dff; }
-  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.5 system-ui, -apple-system, sans-serif; }
-  main { max-width: 880px; margin: 0 auto; padding: 48px 16px; }
-  h1 { margin: 0 0 4px; font-size: 32px; }
-  p { color: var(--dim); margin: 0 0 24px; }
-  img { width: 100%; border-radius: 10px; border: 1px solid var(--line); }
-  ul { list-style: none; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); margin: 24px 0; }
-  a { display: block; padding: 16px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; color: var(--fg); text-decoration: none; }
-  a:hover { border-color: var(--accent); }
-  a span { display: block; color: var(--dim); font-size: 14px; }
-  .src { display: inline; padding: 0; background: none; border: 0; color: var(--accent); }
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Eleven interactive, offline explainers. Pause a mechanism, trace an algorithm or inspect the evidence behind a calculation.">
+  <meta name="theme-color" content="#f7f7f2">
+  <title>Interactive examples · motion-explainer</title>
+  <link rel="icon" href="data:,">
+  <style>
+    :root { --paper:#f7f7f2; --ink:#161a1a; --muted:#525a5b; --rule:#cccfca; --link:#00624f; --mint:#69e8c9; --mono:ui-monospace,"SFMono-Regular",Consolas,monospace }
+    * { box-sizing:border-box }
+    body { margin:0; background:var(--paper); color:var(--ink); font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif }
+    body > * { width:min(1240px,91%); margin-inline:auto }
+    a,button { color:inherit; text-underline-offset:4px }
+    a:hover { color:var(--link) }
+    :focus-visible { outline:3px solid #4079de; outline-offset:5px; border-radius:4px }
+    nav,footer,.meta,.links,.actions,.brand,figcaption { display:flex; align-items:center; gap:18px }
+    nav,footer,.meta,figcaption { justify-content:space-between }
+    nav,footer { flex-wrap:wrap; gap:12px; padding:23px 0; font-size:14px }
+    nav { border-bottom:1px solid var(--rule) }
+    nav a,.lesson,.play { text-decoration:none }
+    .brand { gap:9px; font-size:19px; font-weight:750; letter-spacing:-.6px }
+    .brand svg { width:34px; height:32px }
+    .version,.meta,.tag { font:600 12px/1.45 var(--mono); color:var(--muted) }
+    .version { letter-spacing:0; padding-top:2px }
+    .links { font-size:14px; font-weight:550; flex-wrap:wrap }
+    .links a:hover { text-decoration:underline }
+    header { display:grid; grid-template-columns: 4.7fr 7fr; align-items:center; gap:5%; padding:clamp(32px,5vw,72px) 0 }
+    .tag { color:var(--link); text-transform:uppercase; letter-spacing:.1em }
+    h1,h2,h3,p,figure { margin:0 }
+    h1,h2,h3 { line-height:1.06; text-wrap:balance }
+    h1 { font-size:clamp(40px,4.6vw,67px); letter-spacing:-.052em; margin:18px 0 }
+    h2 { font-size:clamp(29px,3vw,42px); letter-spacing:-.04em }
+    h3 { font-size:clamp(22px,2vw,29px); line-height:1.13; letter-spacing:-.035em }
+    p { color:var(--muted); margin-top:10px }
+    header p { font-size:clamp(16px,1.5vw,19px); max-width:41ch }
+    .actions { flex-wrap:wrap; margin:26px 0 0; font-weight:650; font-size:15px }
+    .play { display:inline-flex; align-items:center; gap:10px; padding:14px 19px; border-radius:8px; background:var(--ink); color:white }
+    .play:hover { color:var(--mint) }
+    .play svg { width:14px; fill:var(--mint) }
+    figure { overflow:hidden; border-radius:16px; background:#0b0b0c; color:#f7f7f2 }
+    figure > a { display:block }
+    figcaption a:hover { color:var(--mint) }
+    figure a:focus-visible { outline-offset:-4px }
+    img { display:block; width:100%; height:auto; aspect-ratio:16 / 9; background:#0b0b0c; border-radius:12px }
+    figcaption { padding:11px 18px; gap:6px; border-top:1px solid #2c3032; font:12px/1.4 var(--mono); color:#c3c8cb }
+    button { padding:6px 0 6px 10px; font:inherit; border:0; background:none; cursor:pointer; color:var(--mint) }
+    button:hover { text-decoration:underline }
+    aside { border-block:1px solid var(--rule); padding:20px 0; display:flex; gap:16px 30px; align-items:center; flex-wrap:wrap; font-size:14px; color:var(--muted) }
+    aside b { color:var(--ink) }
+    kbd { display:inline-block; padding:3px 6px; margin-right:4px; font:600 12px var(--mono); color:var(--ink); border:1px solid #b5b9b7; border-bottom-width:2px; border-radius:5px; background:white }
+    section { padding:52px 0; border-bottom:1px solid var(--rule) }
+    section > p { font-size:17px }
+    .grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:42px 26px; margin-top:30px }
+    .pair { grid-template-columns:repeat(2,minmax(0,1fr)) }
+    article { display:flex; flex-direction:column }
+    .lesson { display:block; flex:1 }
+    .lesson:hover h3 { text-decoration:underline; text-decoration-thickness:2px }
+    .meta { margin:16px 0 11px; text-transform:uppercase; letter-spacing:.02em }
+    .meta span:first-child,article .links { color:var(--link) }
+    article .links { margin-top:18px; gap:10px 22px }
+    footer { padding:32px 0 48px; color:var(--muted) }
+    @media(max-width:980px) {
+      header { gap:4%; grid-template-columns:1fr 1.22fr }
+      .grid { grid-template-columns:repeat(2,minmax(0,1fr)) }
+    }
+    @media(max-width:780px) {
+      header { grid-template-columns:1fr; gap:26px }
+      header p { max-width:58ch }
+      h1 { max-width:18ch }
+      .actions { margin-top:18px }
+      section { padding:36px 0 }
+      aside { gap:12px 20px }
+    }
+    @media(max-width:600px) {
+      .grid { grid-template-columns:1fr; gap:38px }
+      .brand { font-size:17px; gap:6px }
+      nav { padding:15px 0 }
+      nav .links { gap:12px; font-size:13px }
+      .version { display:none }
+      .meta { font-size:11px }
+      aside b { width:100% }
+      figcaption { font-size:11px; padding:8px 12px }
+    }
+  </style>
 </head>
 <body>
-<main>
-  <h1>motion-explainer</h1>
-  <p>Motion-graphics explainers built by a Claude Code skill. Each one is a single HTML file, some narrated in English or Spanish. Press <b>Space</b> to play, <b>← →</b> to step, scroll to zoom.</p>
-  <img src="demo.webp" alt="Animated preview of the showcase explainer">
-  <ul>
-    <li><a href="gha-self-hosted-runner.html">GitHub Actions runners<span>Architecture, flows, zoom inside a box</span></a></li>
-    <li><a href="binary-search.html">Binary search<span>Algorithm, steps from a real run</span></a></li>
-    <li><a href="retry-jitter.html">Retries with jitter<span>An idea over time, live charts</span></a></li>
-    <li><a href="showcase.html">From git push to production<span>Icons, mockups, kinetic type, hud theme</span></a></li>
-    <li><a href="dns-resolution.html">How DNS resolution works<span>Made by the skill from one prompt, unedited</span></a></li>
-    <li><a href="login-flow.html">How a login works<span>Rich visuals from one prompt</span></a></li>
-    <li><a href="what-is-access.html">What is Microsoft Access?<span>Narrated in English</span></a></li>
-    <li><a href="que-es-access.html">¿Qué es Microsoft Access?<span>Narrado en español, tres voces</span></a></li>
-  </ul>
-  <p>Source and setup: <a class="src" href="https://github.com/4lxn/motion-explainer">github.com/4lxn/motion-explainer</a></p>
-</main>
+  <nav aria-label="Project">
+    <a class="brand" href="https://github.com/4lxn/motion-explainer">
+      <svg aria-hidden="true" viewBox="0 0 34 32">
+        <rect width="34" height="32" rx="8" fill="#15181a"/>
+        <path d="M7 21V11" stroke="#ffaf58" stroke-width="4" stroke-linecap="round"/>
+        <path d="M14 24V8" stroke="#b294ff" stroke-width="4" stroke-linecap="round"/>
+        <path d="M21 9L30 16L21 23Z" fill="#69e8c9"/>
+      </svg>
+      motion-explainer <span class="version">v2.0.0</span>
+    </a>
+    <div class="links"><a href="#lessons">Examples</a><a href="https://github.com/4lxn/motion-explainer#install">Install <span aria-hidden="true">↗</span></a></div>
+  </nav>
+  <main>
+    <header>
+      <div>
+        <div class="tag">Mechanics · English audio</div>
+        <h1>Change one gear. What changes?</h1>
+        <p>Swap the purple gear from 20 teeth to 32. Follow the white dots through both runs, then check the speed calculation yourself.</p>
+        <div class="actions">
+          <a class="play" href="idler-gears.html"><svg viewBox="0 0 14 16" aria-hidden="true"><path d="M1 1L13 8L1 15Z"/></svg> Open lesson</a>
+          <a href="idler-gears.html?fuentes#5">See the math</a>
+        </div>
+      </div>
+      <figure>
+        <a href="idler-gears.html" aria-label="Open the narrated gear experiment">
+          <img id="sample" src="previews/idler-gears.webp" width="960" height="540" alt="An orange input, a purple idler and a green output mesh in a straight line.">
+        </a>
+        <figcaption><span>5 steps · 0:45 · <a href="https://github.com/4lxn/motion-explainer/blob/main/examples/idler-gears.scene.js">Scene code ↗</a></span><button type="button" id="toggle" hidden>Play preview</button></figcaption>
+      </figure>
+    </header>
+    <aside id="lessons" aria-label="Player shortcuts">
+      <b>Each lesson is one offline HTML file.</b>
+      <span><kbd>Space</kbd> Play or pause</span>
+      <span><kbd>←</kbd><kbd>→</kbd> Step</span>
+      <span><kbd>R</kbd> Inspect sources</span>
+      <span>Pinch or scroll to zoom</span>
+    </aside>
+
+    <section aria-labelledby="group-0">
+      <h2 id="group-0">From patterns to proof</h2>
+      <p>Follow the same pieces from the first step to the last.</p>
+      <div class="grid pair">
+        <article>
+          <a class="lesson" href="odd-squares.html">
+            <img src="previews/odd-squares.webp" width="960" height="540" loading="lazy" alt="">
+            <div class="meta"><span>Visual proof</span><span>5 steps · 0:49</span></div>
+            <h3>How do five odd rows make a square?</h3>
+            <p>Track 25 numbered tiles as each row folds into the next corner.</p>
+          </a>
+          <div class="links"><a href="odd-squares.html?fuentes#5">Sources for step 5</a><a href="https://github.com/4lxn/motion-explainer/blob/main/examples/odd-squares.scene.js">Scene code <span aria-hidden="true">↗</span></a></div>
+        </article>
+        <article lang="es">
+          <a class="lesson" href="engranajes.html">
+            <img src="previews/engranajes.webp" width="960" height="540" loading="lazy" alt="">
+            <div class="meta"><span>Mecánica · ES</span><span>4 pasos · 0:35</span></div>
+            <h3>¿Cuántas vueltas da la rueda grande?</h3>
+            <p>Sigue los puntos blancos y cuenta los dientes en el punto de contacto.</p>
+          </a>
+          <div class="links"><a href="engranajes.html?fuentes#3">Fuentes del paso 3</a><a href="https://github.com/4lxn/motion-explainer/blob/main/examples/engranajes.scene.js">Ver código <span aria-hidden="true">↗</span></a></div>
+        </article>
+      </div>
+    </section>
+
+    <section aria-labelledby="group-1">
+      <h2 id="group-1">Inside the system</h2>
+      <p>Trace a request, follow a search or compare two simulated deployments.</p>
+      <div class="grid">
+        <article>
+          <a class="lesson" href="login-flow.html">
+            <img src="previews/login-flow.webp" width="960" height="540" loading="lazy" alt="">
+            <div class="meta"><span>Authentication</span><span>9 steps · 1:16</span></div>
+            <h3>What happens after sign-in?</h3>
+            <p>Follow one request into the authentication service and back out with a signed token.</p>
+          </a>
+          <div class="links"><a href="login-flow.html?fuentes#4">Sources for step 4</a><a href="https://github.com/4lxn/motion-explainer/blob/main/examples/login-flow.scene.js">Scene code <span aria-hidden="true">↗</span></a></div>
+        </article>
+        <article>
+          <a class="lesson" href="binary-search.html">
+            <img src="previews/binary-search.webp" width="960" height="540" loading="lazy" alt="">
+            <div class="meta"><span>Algorithms</span><span>9 steps · 1:09</span></div>
+            <h3>Where is 23?</h3>
+            <p>Advance one comparison at a time through a search generated by the loop itself.</p>
+          </a>
+          <div class="links"><a href="binary-search.html?fuentes#8">Sources for step 8</a><a href="https://github.com/4lxn/motion-explainer/blob/main/examples/binary-search.scene.js">Scene code <span aria-hidden="true">↗</span></a></div>
+        </article>
+        <article>
+          <a class="lesson" href="showcase.html">
+            <img src="previews/showcase.webp" width="960" height="540" loading="lazy" alt="">
+            <div class="meta"><span>Delivery</span><span>6 steps · 0:53</span></div>
+            <h3>Where did 31 minutes go?</h3>
+            <p>Compare two simulated deployments and find which of four jobs saved the most time.</p>
+          </a>
+          <div class="links"><a href="showcase.html?fuentes#4">Sources for step 4</a><a href="https://github.com/4lxn/motion-explainer/blob/main/examples/showcase.scene.js">Scene code <span aria-hidden="true">↗</span></a></div>
+        </article>
+        <article>
+          <a class="lesson" href="retry-jitter.html">
+            <img src="previews/retry-jitter.webp" width="960" height="540" loading="lazy" alt="">
+            <div class="meta"><span>Simulation</span><span>9 steps · 1:29</span></div>
+            <h3>Why do retries collide?</h3>
+            <p>Run eight clients against a simulated server and watch what happens when their waits vary.</p>
+          </a>
+          <div class="links"><a href="retry-jitter.html?fuentes#8">Sources for step 8</a><a href="https://github.com/4lxn/motion-explainer/blob/main/examples/retry-jitter.scene.js">Scene code <span aria-hidden="true">↗</span></a></div>
+        </article>
+        <article>
+          <a class="lesson" href="dns-resolution.html">
+            <img src="previews/dns-resolution.webp" width="960" height="540" loading="lazy" alt="">
+            <div class="meta"><span>Networking</span><span>10 steps · 1:36</span></div>
+            <h3>Where does a DNS answer come from?</h3>
+            <p>Trace a lookup for example.com, then see which requests disappear on a cache hit.</p>
+          </a>
+          <div class="links"><a href="dns-resolution.html?fuentes#8">Sources for step 8</a><a href="https://github.com/4lxn/motion-explainer/blob/main/examples/dns-resolution.scene.js">Scene code <span aria-hidden="true">↗</span></a></div>
+        </article>
+        <article>
+          <a class="lesson" href="gha-self-hosted-runner.html">
+            <img src="previews/gha-self-hosted-runner.webp" width="960" height="540" loading="lazy" alt="">
+            <div class="meta"><span>Automation</span><span>8 steps · 1:07</span></div>
+            <h3>Who picks up a queued job?</h3>
+            <p>Zoom inside a self-hosted GitHub Actions runner and follow one job from pickup to results.</p>
+          </a>
+          <div class="links"><a href="gha-self-hosted-runner.html?fuentes#5">Sources for step 5</a><a href="https://github.com/4lxn/motion-explainer/blob/main/examples/gha-self-hosted-runner.scene.js">Scene code <span aria-hidden="true">↗</span></a></div>
+        </article>
+      </div>
+    </section>
+
+    <section aria-labelledby="group-2">
+      <h2 id="group-2">One tour, two languages</h2>
+      <p>Follow a shop order through Microsoft Access. The player carries the audio with the lesson.</p>
+      <div class="grid pair">
+        <article>
+          <a class="lesson" href="what-is-access.html">
+            <img src="previews/what-is-access.webp" width="960" height="540" loading="lazy" alt="">
+            <div class="meta"><span>English · 1 voice</span><span>10 steps · 1:44</span></div>
+            <h3>How does Access connect two tables?</h3>
+            <p>See why a missing customer blocks an order, then follow the valid orders into a report.</p>
+          </a>
+          <div class="links"><a href="what-is-access.html?fuentes#4">Sources for step 4</a><a href="https://github.com/4lxn/motion-explainer/blob/main/examples/what-is-access.scene.js">Scene code <span aria-hidden="true">↗</span></a></div>
+        </article>
+        <article lang="es">
+          <a class="lesson" href="que-es-access.html">
+            <img src="previews/que-es-access.webp" width="960" height="540" loading="lazy" alt="">
+            <div class="meta"><span>Español · 3 voces</span><span>10 pasos · 1:58</span></div>
+            <h3>¿Cómo se relacionan dos tablas?</h3>
+            <p>Sigue un pedido desde el formulario hasta el informe. Elige la voz de Dora, Alex o Santa.</p>
+          </a>
+          <div class="links"><a href="que-es-access.html?fuentes#7">Fuentes del paso 7</a><a href="https://github.com/4lxn/motion-explainer/blob/main/examples/que-es-access.scene.js">Ver código <span aria-hidden="true">↗</span></a></div>
+        </article>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <span>Built with motion-explainer · MIT</span>
+    <div class="links">
+      <a href="https://github.com/4lxn/motion-explainer/blob/main/REFERENCE.md">Scene format</a>
+      <a href="https://github.com/4lxn/motion-explainer/blob/main/CHANGELOG.md">Release notes</a>
+      <a href="https://github.com/4lxn/motion-explainer">GitHub ↗</a>
+    </div>
+  </footer>
+  <script>
+    const sample = document.getElementById('sample'), toggle = document.getElementById('toggle');
+    const still = sample.src, reduce = matchMedia('(prefers-reduced-motion: reduce)');
+    let animated = false;
+    function preview(on) {
+      animated = on;
+      sample.src = on ? 'demo.webp' : still;
+      toggle.textContent = on ? 'Stop preview' : 'Play preview';
+    }
+    toggle.hidden = false;
+    toggle.addEventListener('click', () => preview(!animated));
+    const autoplay = () => preview(!reduce.matches && !navigator.connection?.saveData);
+    reduce.addEventListener('change', autoplay);
+    autoplay();
+  </script>
 </body>
 </html>

@@ -38,6 +38,26 @@ if out=$("$M" build "$tmp/gears.scene.js" 2>&1) && printf '%s\n' "$out" | grep -
 else
   echo "FAIL graphics"; printf '%s\n' "$out" | sed 's/^/     /'; fail=1
 fi
+# Exercise both branches of the responsive layouts using the actual CLI templates.
+for pair in gears:idler-gears proof:odd-squares; do
+  template=${pair%:*}
+  copy="$tmp/lesson-$template.scene.js"
+  if ! "$M" new "$copy" "$template" >/dev/null || ! cmp -s "$copy" "$ROOT/examples/${pair#*:}.scene.js"; then
+    echo "FAIL template $template"; fail=1; continue
+  fi
+  cat "$ROOT/test/lessons.test.js" >> "$copy"
+  for layout in landscape portrait; do
+    viewport=1440x900
+    [ "$layout" != portrait ] || viewport=390x844
+    if out=$(MOTION_VIEWPORT=$viewport MOTION_REQUIRE_SOURCES=1 "$M" build "$copy" 2>&1) &&
+        printf '%s\n' "$out" | grep -q "^lesson-tested $layout$" &&
+        printf '%s\n' "$out" | grep -q '^OK: no issues'; then
+      echo "ok   $template template, $layout geometry and motion"
+    else
+      echo "FAIL $template $layout"; printf '%s\n' "$out" | sed 's/^/     /'; fail=1
+    fi
+  done
+done
 if "$M" new "$tmp/copied" evidence > /dev/null && cmp -s "$tmp/copied.scene.js" "$ROOT/examples/engranajes.scene.js" &&
     "$M" sources "$tmp/engranajes.html" > "$tmp/table.md" &&
     cmp -s "$tmp/table.md" "$tmp/engranajes.claims.md" && grep -q '^| Step | Claim |' "$tmp/login-flow.claims.md" &&

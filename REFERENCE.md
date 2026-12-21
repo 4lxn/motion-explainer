@@ -63,13 +63,15 @@ Motion.scene({
 **R** or the sources button pauses playback and voice. **Esc** closes the panel. The status shows the least certain visible claim. Hiding captions leaves it visible. Select a web reference to open it yourself or download the entire Markdown table from the header. The export includes sources visible only during a transition. Use `?fuentes#3` to start with step 3's panel open. The player does not fetch data on load.
 
 ```sh
-motion new gears evidence
-MOTION_REQUIRE_SOURCES=1 MOTION_CLAIMS=1 motion build gears.scene.js   # also writes gears.claims.md
-motion sources gears.html                                          # re-export from any current build
-MOTION_SOURCES=1 motion shot gears.html 3
-MOTION_VIEWPORT=390x844 motion shot gears.html 4
-MOTION_GRAPHICS=basico motion shot gears.html 4
-MOTION_GRAPHICS=extra-rico motion shot gears.html 4
+motion new experiment gears    # English, two runs with different idlers
+motion new puzzle proof        # English, fold 25 tiles into a square
+motion new ruedas evidence     # Spanish, two gears with a 3:1 ratio
+MOTION_REQUIRE_SOURCES=1 MOTION_CLAIMS=1 motion build experiment.scene.js
+motion sources experiment.html    # re-export the Markdown table
+MOTION_SOURCES=1 motion shot experiment.html 5
+MOTION_VIEWPORT=390x844 motion shot experiment.html 3
+MOTION_GRAPHICS=basico motion shot experiment.html 3
+MOTION_GRAPHICS=extra-rico motion shot experiment.html 3
 ```
 
 ### Graphic presets
@@ -83,7 +85,7 @@ MOTION_GRAPHICS=extra-rico motion shot gears.html 4
 
 Presets style the objects you declare. Keep the same explanation, stop points and evidence. `basico` and `extra-rico` also work. Preview one build with `?grafica=rico` or `MOTION_GRAPHICS` on `shot`. The CLI takes `basico`, `medio`, `rico` or `extra-rico`. Without a preset, legacy scenes keep their original easing and effects. Respect the viewer's reduced-motion setting. `MOTION_REDUCED_MOTION=1` exercises that path in headless builds and checks.
 
-For a phone layout, choose explicit coordinates and a taller `size` using `Motion.portrait` at scene startup. Keep the same facts and timeline. See [the gear example](examples/engranajes.scene.js). Reload after rotating to select the other layout. `MOTION_VIEWPORT=390x844` tests a CSS viewport in `check` or a numbered `shot`, not device hardware.
+For a phone layout, choose explicit coordinates and a taller `size` using `Motion.portrait` at scene startup. Keep the same facts and timeline. See the portrait layouts in the [two-gear lesson](examples/engranajes.scene.js), [idler experiment](examples/idler-gears.scene.js) and [tile proof](examples/odd-squares.scene.js). Reload after rotating to select the other layout. `MOTION_VIEWPORT=390x844` tests a CSS viewport in `check` or a numbered `shot`, not device hardware.
 
 ## Canvas and coordinates
 
@@ -262,7 +264,7 @@ Nothing is fetched at build or play time; the player's CSP stays `default-src 'n
 - Setup, once (about 270 MB in `~/.cache/motion-voice`):
 
 ```sh
-APP=~/.claude/skills/motion-explainer   # the skill folder; plugin installs: APP=$(dirname "$(dirname "$(command -v motion)")")
+APP="$PWD"   # run from the repository root, or set APP to the installed skill directory
 V=~/.cache/motion-voice; mkdir -p "$V"; python3 -m venv "$V/venv"
 "$V/venv/bin/pip" install -r "$APP/tools/voice-requirements.txt"   # every dependency pinned
 for f in kokoro-v1.0.int8.onnx voices-v1.0.bin; do
