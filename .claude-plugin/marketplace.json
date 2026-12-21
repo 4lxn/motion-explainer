@@ -1,6 +1,6 @@
 {
   "name": "motion-explainer",
-  "description": "Motion-graphics explainers for Claude Code: pause, step and zoom through any idea.",
+  "description": "Interactive motion graphics for Claude Code with sources you can inspect as you watch.",
   "owner": {
     "name": "Alan Cervantes",
     "url": "https://github.com/4lxn"
@@ -9,7 +9,7 @@
     {
       "name": "motion-explainer",
       "source": "./",
-      "description": "Explain anything as a motion-graphics animation you can pause, step through and zoom into."
+      "description": "Build an offline HTML explainer with step-by-step animation, sources and optional narration."
     }
   ]
 }

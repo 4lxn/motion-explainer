@@ -24,11 +24,16 @@ usage() {
   cat <<'EOF'
 usage:
   motion new   <name> [template]           start <name>.scene.js: a minimal starter, or a template
-                                           (architecture, algorithm, idea, story)
+                                           (architecture, algorithm, idea, story, gears, proof, evidence)
   motion build <name.scene.js> [out.html]  inline engine + scene into one HTML file, then lint it
   motion check <file.html>                 lint: unknown ids, overlaps, text that does not fit
+  motion sources <file.html>               print a Markdown table of claims and sources, offline
   motion shot  <file.html> [step[@sec]]    PNG of every step's rest on one sheet; or one step full size,
                                            optionally <sec> seconds into it (3@1.5) to check motion
+                                           MOTION_GRAPHICS=basico|medio|rico|extra-rico, MOTION_SOURCES=1
+                                           MOTION_VIEWPORT=390x844 for a phone-sized step
+  MOTION_REQUIRE_SOURCES=1                 reject legacy scenes on build and check
+  MOTION_CLAIMS=1                          build the .claims.md table in the same Chrome run
   motion open  <file.html> [WxH]           open in a chromeless app window (default 1440x900)
   motion record <file.html> [out] [N-M]    video of the explainer: out.mp4 (default), .webm or .gif;
                                            N-M records only steps N to M; narration is mixed in.
@@ -38,16 +43,18 @@ usage:
                                            voices for the scene's language (English af_heart; Spanish
                                            ef_dora, em_alex, em_santa); several voices = a picker
   motion doctor                            check Chrome, openssl, an end-to-end build, and the optional
-                                           record (ffmpeg, node 22+) and voice setup
+                                           record (ffmpeg, Node.js 16+) and voice setup
   motion --version
 EOF
 }
 fail_usage() { echo "motion: $*" >&2; usage >&2; exit 2; }
 
 abspath() {
+  local parent
   case "$1" in
     /*) printf '%s\n' "$1" ;;
-    *) printf '%s/%s\n' "$(cd "$(dirname "$1")" && pwd)" "$(basename "$1")" ;;
+    *) parent=$(cd "$(dirname "$1")" 2>/dev/null && pwd) || die "folder does not exist: $(dirname "$1")"
+       printf '%s/%s\n' "$parent" "$(basename "$1")" ;;
   esac
 }
 sha() { openssl dgst -sha256 -binary "$1" | openssl base64 -A; }
@@ -61,8 +68,10 @@ headless() {  # headless <dump|png-path> <args...>
   want=$1
   shift
   prof=$(mktemp -d "$TMP/motion-chrome.XXXXXX")
-  # Lint and shots must see the real motion even when the OS asks for reduced motion.
-  "$CHROME" --headless=new --disable-gpu --no-first-run --no-default-browser-check --force-prefers-no-reduced-motion \
+  # Stable motion by default. Allow the accessibility path to be tested in isolation.
+  pref=--force-prefers-no-reduced-motion
+  [ "${MOTION_REDUCED_MOTION:-0}" != 1 ] || pref=--force-prefers-reduced-motion
+  "$CHROME" --headless=new --disable-gpu --no-first-run --no-default-browser-check "$pref" \
     --hide-scrollbars --force-device-scale-factor="${scale:-1}" --user-data-dir="$prof" "$@" > "$prof/out" 2>/dev/null &
   pid=$!
   i=0 last=-1
@@ -84,19 +93,36 @@ headless() {  # headless <dump|png-path> <args...>
   rm -rf "$prof"
 }
 
+viewport() {
+  case "${MOTION_VIEWPORT:-}" in
+    '') printf '1600,1000' ;;
+    *) printf '%s\n' "$MOTION_VIEWPORT" | awk -Fx '
+      NR!=1 || NF!=2 || $1!~/^[1-9][0-9]+$/ || $2!~/^[1-9][0-9]+$/ || $1+0<240 || $2+0<240 || $1+0>4096 || $2+0>4096 { exit 1 }
+      { printf "%d,%d", $1, $2 }' || die "MOTION_VIEWPORT needs WIDTHxHEIGHT (240 to 4096 pixels)" ;;
+  esac
+}
+
 # The engine writes its findings into <pre id="lint">; pull that text out of the DOM.
 lint_raw() {
-  headless dump --virtual-time-budget=5000 --window-size=1600,1000 --dump-dom "file://$1?${2:-lint}" |
+  local window query
+  window=$(viewport) || return 1
+  query=${2:-lint}
+  [ -z "${MOTION_VIEWPORT:-}" ] || query="$query&viewport=$MOTION_VIEWPORT"
+  headless dump --virtual-time-budget=5000 --window-size="$window" --dump-dom "file://$1?$query" |
     awk '/<pre id="lint"/ { f = 1; sub(/.*<pre id="lint"[^>]*>/, "") }
          f { if (sub(/<\/pre>.*/, "")) { print; exit } print }' |
     sed -e 's/&lt;/</g' -e 's/&gt;/>/g' -e 's/&quot;/"/g' -e "s/&#39;/'/g" -e 's/&amp;/\&/g'
 }
 
 cmd_check() {
+  local table query
+  table=${2:-}
+  query=lint
+  [ -z "$table" ] || query='lint&claims'
   f=$(abspath "$1")
   [ -f "$f" ] || die "no such file: $1"
   need_chrome
-  out=$(lint_raw "$f")
+  out=$(lint_raw "$f" "$query")
   [ -n "$out" ] || die "no lint output: the page did not load (motion open it to see the error)"
   # A build passes the scene's first line in the HTML, so JS errors can name the scene line.
   if [ -n "${scene_l0:-}" ]; then
@@ -106,9 +132,13 @@ cmd_check() {
         if (n + 0 > l0) { k = n - l0; if (k > last) k = last; sub(/\(line [0-9]+\)$/, "(" name ":" k ")") }
       } { print }')
   fi
-  printf '%s\n' "$out" | grep -v '^motion-lint' | grep -v '^$' || true
+  printf '%s\n' "$out" | grep -v '^motion-lint' | grep -v '^| ' | grep -v '^$' || true
   if ! printf '%s\n' "$out" | grep -q '^steps '; then
     echo "FAIL: the scene never booted"
+    return 1
+  fi
+  if [ "${MOTION_REQUIRE_SOURCES:-0}" = 1 ] && ! printf '%s\n' "$out" | grep -q '^evidence level [0-3] '; then
+    echo "FAIL: missing evidence. Add investigacion, estado and fuente to the scene and its steps."
     return 1
   fi
   e=$(printf '%s\n' "$out" | grep -c '^error' || true)
@@ -117,20 +147,32 @@ cmd_check() {
     echo "FAIL: $e error(s), $w warning(s)"
     return 1
   fi
+  if [ -n "$table" ]; then
+    extract_table "$out" > "$table" || return 1
+  fi
   if [ "$w" -gt 0 ]; then echo "OK with $w warning(s)"; else echo "OK: no issues"; fi
 }
 
 # Local images a scene names (src: 'shot.png', next to the scene) become data: URIs in Motion.assets, so the
-# page stays one offline file. Paths are read from the scene text; the scene itself never runs here.
+# page stays one offline file. Paths are read from the scene text; the scene itself never runs here. Only
+# objects that say type: 'image' count, so a code panel quoting `{ src: 'app.js' }` is left alone, and each
+# quote style is matched to its own closing quote ("Alan's logo.svg" is one path).
 embed_images() {
   dir=$(dirname "$1")
-  list=$(grep -oE "src: *['\"][^'\"]+['\"]" "$1" | sed -E "s/^src: *['\"]//; s/['\"]$//" | grep -v '^data:' | sort -u || true)
+  list=$(LC_ALL=C awk -f "$ROOT/tools/images.awk" "$1" | sort -u)
   [ -n "$list" ] || return 0
   printf '\nMotion.assets = {'
   sep=""
   while IFS= read -r a; do
-    case "$a" in http://*|https://*|//*) die "image '$a': the page works offline, so remote images can't load; save it next to the scene" ;; esac
+    case "$a" in
+      http://*|https://*|//*) die "image '$a': the page works offline, so remote images can't load; save it next to the scene" ;;
+      /*) die "image '$a' is an absolute path; copy the file next to the scene and use its name" ;;
+    esac
     [ -f "$dir/$a" ] || die "image not found: '$a' (paths are relative to $dir)"
+    # Only files inside the scene's folder: a shared scene must not pull other pictures off this disk into a page.
+    home=$(cd "$dir" && pwd -P) real=$(cd "$(dirname "$dir/$a")" && pwd -P)
+    case "$real/" in "$home"/*) ;; *) die "image '$a' is outside the scene's folder; copy it next to the scene" ;; esac
+    [ -L "$dir/$a" ] && die "image '$a' is a symlink; copy the file next to the scene"
     case $(printf '%s' "$a" | tr 'A-Z' 'a-z') in
       *.png) mime=image/png ;; *.jpg|*.jpeg) mime=image/jpeg ;; *.gif) mime=image/gif ;; *.webp) mime=image/webp ;; *.svg) mime=image/svg+xml ;;
       *) die "image '$a': use a png, jpg, gif, webp or svg file" ;;
@@ -145,25 +187,30 @@ EOF
 }
 
 cmd_build() {
+  local table report
   src=$(abspath "$1")
   [ -f "$src" ] || die "no such file: $1"
   if [ -n "${2:-}" ]; then out=$(abspath "$2"); else out=${src%.js}; out=${out%.scene}.html; fi
   if grep -qi '</script' "$src"; then die "$1 contains '</script'; write it as '<\\/script'"; fi
-  tmp=$(mktemp -d "$TMP/motion-build.XXXXXX")
+  [ "$src" != "$out" ] && [ ! "$src" -ef "$out" ] || die "input and output must differ"
+  [ ! -d "$out" ] || die "output must name a file, not a directory: $out"
+  # Validate the exact bytes before replacing a working explainer. Same volume for atomic rename.
+  tmp=$(mktemp -d "$(dirname "$out")/.motion-build.XXXXXX")
+  trap 'rm -rf "$tmp"' EXIT  # an image or voice error dies mid-build; don't leave the scratch copy behind
   { printf '\n'; cat "$ROOT/engine/player.css"; } > "$tmp/css"
-  { printf '\n'; cat "$ROOT/engine/icons.js" "$ROOT/engine/player.js"; } > "$tmp/js"
+  { printf '\n'; cat "$ROOT/engine/icons.js" "$ROOT/engine/evidence.js" "$ROOT/engine/player.js"; } > "$tmp/js"
   # The HTML parser turns CRLF into LF before checking the CSP hash, so hash LF-only text.
   { printf '\n'; tr -d '\r' < "$src"; printf '\n'; } > "$tmp/scene"
   voice=${src%.scene.js}.voice/voice.js
   if [ -f "$voice" ] && grep -qi '</script' "$voice"; then die "$voice contains '</script'; run motion voice again"; fi
   : > "$tmp/voice"
   [ -f "$voice" ] && { printf '\n'; tr -d '\r' < "$voice"; } > "$tmp/voice"
-  vhash=""
-  [ -s "$tmp/voice" ] && vhash=" 'sha256-$(sha "$tmp/voice")'"
+  extra=""  # hashes of the optional voice and image blocks
+  [ -s "$tmp/voice" ] && extra=" 'sha256-$(sha "$tmp/voice")'"
   embed_images "$src" > "$tmp/assets"
-  [ -s "$tmp/assets" ] && vhash="$vhash 'sha256-$(sha "$tmp/assets")'"
+  [ -s "$tmp/assets" ] && extra="$extra 'sha256-$(sha "$tmp/assets")'"
   # Hash-based CSP: only these exact inline blocks may run, and nothing loads from the network.
-  csp="default-src 'none'; script-src 'sha256-$(sha "$tmp/js")'$vhash 'sha256-$(sha "$tmp/scene")'; style-src 'sha256-$(sha "$tmp/css")'; img-src data:; media-src data:"
+  csp="default-src 'none'; script-src 'sha256-$(sha "$tmp/js")'$extra 'sha256-$(sha "$tmp/scene")'; style-src 'sha256-$(sha "$tmp/css")'; img-src data:; media-src data:"
   {
     printf '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
     printf '<meta http-equiv="Content-Security-Policy" content="%s">\n' "$csp"
@@ -175,15 +222,39 @@ cmd_build() {
     [ -s "$tmp/voice" ] && { printf '<script>'; cat "$tmp/voice"; printf '</script>\n'; }
     [ -s "$tmp/assets" ] && { printf '<script>'; cat "$tmp/assets"; printf '</script>\n'; }
     printf '<script>'; cat "$tmp/scene"; printf '</script>\n</body>\n</html>\n'
-  } > "$out.tmp"
-  mv "$out.tmp" "$out"
-  rm -rf "$tmp"
-  echo "built $out"
+  } > "$tmp/player.html"
   # The scene block opens with "<script>" alone on a line; scene line k is HTML line l0 + k.
-  scene_l0=$(awk '$0 == "<script>" { n = NR } END { print n }' "$out")
+  scene_l0=$(awk '$0 == "<script>" { n = NR } END { print n }' "$tmp/player.html")
   scene_name=$(basename "$src")
   scene_lines=$(awk 'END { print NR }' "$src")
-  cmd_check "$out"
+  report=
+  if [ "${MOTION_CLAIMS:-0}" = 1 ]; then
+    table=${out%.html}.claims.md
+    [ ! -d "$table" ] && [ ! "$src" -ef "$table" ] && [ ! "$out" -ef "$table" ] ||
+      die "claims output must be a separate file: $table"
+    report="$tmp/claims.md"
+  fi
+  (cmd_check "$tmp/player.html" "$report") || return 1
+  mv "$tmp/player.html" "$out" || return 1
+  echo "built $out"
+  if [ -n "$report" ]; then
+    mv "$report" "$table" || return 1
+    echo "claims $table"
+  fi
+}
+
+extract_table() {
+  printf '%s\n' "$1" | grep -Eq '^\| (Paso|Step) \|' || die "no evidence table. Rebuild with motion build"
+  printf '%s\n' "$1" | grep '^| '
+}
+
+cmd_sources() {
+  f=$(abspath "$1")
+  [ -f "$f" ] || die "no such file: $1"
+  need_chrome
+  report=$(lint_raw "$f" sources)
+  if printf '%s\n' "$report" | grep -q '^error'; then die "invalid scene. Run motion check $1"; fi
+  extract_table "$report"
 }
 
 cmd_voice() {
@@ -205,8 +276,25 @@ cmd_shot() {
   scale=${MOTION_SCALE:-1}  # 2 for retina-sharp PNGs
   mkdir -p "$dir"
   base=$(basename "$f" .html)
+  opts=
+  window=$(viewport)
+  if [ -n "${MOTION_VIEWPORT:-}" ]; then
+    [ -n "${2:-}" ] || die "MOTION_VIEWPORT needs a step number"
+    base="$base-$MOTION_VIEWPORT"
+    opts="&viewport=$MOTION_VIEWPORT"
+  fi
+  case "${MOTION_GRAPHICS:-}" in
+    '') ;;
+    basico|medio|rico|extra-rico) opts="$opts&grafica=$MOTION_GRAPHICS"; base="$base-$MOTION_GRAPHICS" ;;
+    *) die "MOTION_GRAPHICS must be basico, medio, rico or extra-rico" ;;
+  esac
+  if [ "${MOTION_SOURCES:-0}" = 1 ]; then
+    [ -n "${2:-}" ] || die "MOTION_SOURCES=1 needs a step number"
+    opts="$opts&fuentes"; base="$base-fuentes"
+  fi
   if [ -n "${2:-}" ]; then
-    case "$2" in ''|*[!0-9@.]*|@*) die "want a step number, or step@seconds (3@1.5), got '$2'" ;; esac
+    [[ "$2" =~ ^[1-9][0-9]*(@([0-9]+([.][0-9]+)?|[.][0-9]+))?$ ]] ||
+      die "want a step number, or step@seconds (3@1.5), got '$2'"
     step=${2%%@*}
     n=$(lint_raw "$f" | awk '/^steps / { print $2 }')
     [ -n "$n" ] || die "the page did not boot (run: motion check $1)"
@@ -215,16 +303,25 @@ cmd_shot() {
     case "$2" in *@*) q="$q&at=${2#*@}" ;; esac
     png="$dir/$base-step$2.png"
     rm -f "$png"
-    headless "$png" --window-size=1600,1000 --screenshot="$png" "file://$f?$q"
+    headless "$png" --window-size="$window" --screenshot="$png" "file://$f?$q$opts"
   else
-    h=$(lint_raw "$f" sheet | awk '/^sheet-height / { print $2 }')
+    h=$(lint_raw "$f" "sheet$opts" | awk '/^sheet-height / { print $2 }')
     [ -n "$h" ] || die "could not lay out the sheet (run: motion check $1)"
     png="$dir/$base-sheet.png"
     rm -f "$png"
-    headless "$png" --window-size=1600,"$h" --screenshot="$png" "file://$f?sheet"
+    headless "$png" --window-size=1600,"$h" --screenshot="$png" "file://$f?sheet$opts"
   fi
   [ -s "$png" ] || die "no screenshot written"
   echo "$png"
+}
+
+positive() {  # positive NAME VALUE: dies unless VALUE is a number above 0
+  case "$2" in ''|*[!0-9.]*|*.*.*) die "$1 must be a positive number, got '$2'" ;; esac
+  awk -v v="$2" 'BEGIN { exit !(v > 0) }' || die "$1 must be a positive number, got '$2'"
+}
+
+record_node_ok() {
+  node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 16 ? 0 : 1)' 2>/dev/null
 }
 
 cmd_record() {
@@ -234,16 +331,23 @@ cmd_record() {
   for a in "${2:-}" "${3:-}"; do
     case "$a" in
       '') ;;
-      *.mp4|*.webm|*.gif) out=$(abspath "$a") ;;
+      *.mp4|*.webm|*.gif)
+        # abspath can't resolve a folder that doesn't exist (it would become /clip.mp4); say so before capturing.
+        [ -d "$(dirname "$a")" ] || die "no such folder for the output: $(dirname "$a")"
+        [ -w "$(dirname "$a")" ] || die "can't write to $(dirname "$a")"
+        out=$(abspath "$a") ;;
       *[!0-9-]*|-*|*-|*-*-*) die "want an output file (.mp4, .webm, .gif) or a step range like 3-6, got '$a'" ;;
       *) range=$a ;;
     esac
   done
   need_chrome
   command -v ffmpeg >/dev/null || die "record needs ffmpeg (macOS: brew install ffmpeg; Debian/Ubuntu: apt install ffmpeg)"
-  command -v node >/dev/null || die "record needs node 22 or newer"
+  record_node_ok || die "record needs Node.js 16 or newer (nodejs.org, or your package manager)"
   case "$out" in *.gif) fps=${MOTION_FPS:-15} ;; *) fps=${MOTION_FPS:-30} ;; esac
-  node "$ROOT/tools/record.mjs" "$CHROME" "$f" "$out" "$fps" "${MOTION_SCALE:-1}" $range
+  positive MOTION_FPS "$fps"
+  positive MOTION_SCALE "${MOTION_SCALE:-1}"
+  case "${MOTION_GIF_WIDTH:-960}" in ''|*[!0-9]*|0*) die "MOTION_GIF_WIDTH must be a whole number of pixels, got '${MOTION_GIF_WIDTH:-}'" ;; esac
+  exec node "$ROOT/tools/record.mjs" "$CHROME" "$f" "$out" "$fps" "${MOTION_SCALE:-1}" $range
 }
 
 cmd_open() {
@@ -277,7 +381,10 @@ cmd_new() {
     algorithm) cp "$ROOT/examples/binary-search.scene.js" "$dest" ;;
     idea) cp "$ROOT/examples/retry-jitter.scene.js" "$dest" ;;
     story) cp "$ROOT/examples/showcase.scene.js" "$dest" ;;
-    *) die "unknown template '$2' (use architecture, algorithm, idea or story)" ;;
+    gears) cp "$ROOT/examples/idler-gears.scene.js" "$dest" ;;
+    proof) cp "$ROOT/examples/odd-squares.scene.js" "$dest" ;;
+    evidence) cp "$ROOT/examples/engranajes.scene.js" "$dest" ;;
+    *) die "unknown template '$2' (use architecture, algorithm, idea, story, gears, proof or evidence)" ;;
   esac
   echo "wrote $dest"
   echo "next: motion build $dest"
@@ -289,6 +396,7 @@ starter() {
 // Full format: REFERENCE.md. Build with: motion build <this file>
 Motion.scene({
   title: 'What this explains',
+  detalle: 'medio', investigacion: 0, grafica: 'medio', permitirNoVerificado: false,
   subtitle: 'One line: the point, in **plain words**',
   elements: [
     { id: 'client', type: 'box', x: 400, y: 450, label: 'Client' },
@@ -297,9 +405,11 @@ Motion.scene({
     { id: 'tip', type: 'note', x: 800, y: 700, w: 520, title: 'Why it matters', text: 'One sentence the viewer should remember.' },
   ],
   steps: [
-    { title: 'Two parts', say: 'A **client** and a **server**.',
+    { title: 'Two parts', say: 'This example has a **client** and a **server**.',
+      estado: 'verificado', fuente: { cita: 'Model in this scene', ubicacion: 'Elements client and server' },
       do: [{ show: 'client' }, { show: 'server' }] },
-    { title: 'A request', say: 'The client sends a request; the server answers.',
+    { title: 'A request', say: 'Here the client sends a request and the server answers.',
+      estado: 'verificado', fuente: { cita: 'Model in this scene', ubicacion: 'The two flows on req below' },
       do: [{ show: 'req' }, { flow: 'req', label: 'GET' }, { flow: 'req', reverse: true, label: '200', tone: 'ok' }, { show: 'tip' }] },
   ],
 });
@@ -328,8 +438,8 @@ cmd_doctor() {
   command -v ffmpeg >/dev/null || missing="$missing ffmpeg"
   [ -x "$v/venv/bin/python" ] || missing="$missing venv"
   for m in kokoro-v1.0.int8.onnx voices-v1.0.bin; do [ -f "$v/$m" ] || missing="$missing $m"; done
-  if command -v ffmpeg >/dev/null && node -e 'process.exit(typeof WebSocket === "function" ? 0 : 1)' 2>/dev/null; then ok "record (optional): ready"
-  else opt "record (optional): needs ffmpeg and node 22+" "macOS: brew install ffmpeg node; Debian/Ubuntu: apt install ffmpeg, plus Node 22 from nodejs.org"; fi
+  if command -v ffmpeg >/dev/null && record_node_ok; then ok "record (optional): ready"
+  else opt "record (optional): needs ffmpeg and Node.js 16 or newer" "install ffmpeg and Node.js 16+ from your package manager or nodejs.org"; fi
   if [ -z "$missing" ]; then ok "voice (optional): ready"
   else opt "voice (optional): missing$missing" "REFERENCE.md, Voice"; fi
   [ "$bad" = 0 ] && echo "ready" || return 1
@@ -343,14 +453,15 @@ esac
 cmd=$1
 shift
 case "$cmd" in
-  build|voice|check|shot|open|new|record) [ $# -ge 1 ] || fail_usage "$cmd needs a file" ;;
+  build|voice|check|sources|shot|open|new|record) [ $# -ge 1 ] || fail_usage "$cmd needs a file" ;;
   *) fail_usage "unknown command '$cmd'" ;;
 esac
 case "$cmd" in
   new) cmd_new "$@" ;;
   build) cmd_build "$@" ;;
   voice) cmd_voice "$@" ;;
-  check) cmd_check "$@" ;;
+  check) cmd_check "$1" ;;
+  sources) cmd_sources "$@" ;;
   shot) cmd_shot "$@" ;;
   open) cmd_open "$@" ;;
   record) cmd_record "$@" ;;

@@ -14,12 +14,18 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-      # motion record talks to Chrome over the built-in WebSocket (Node 22+).
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
       # Ubuntu 24.04 blocks the unprivileged user namespaces Chrome's sandbox needs.
       - if: runner.os == 'Linux'
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      # motion record needs ffmpeg; install it so the record tests run instead of skipping.
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
+      - if: runner.os == 'macOS'
+        run: command -v ffmpeg || brew install ffmpeg
+      # The voice routing check needs numpy (not the voice model).
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -q numpy
       - run: bin/motion doctor
       - run: test/run.sh

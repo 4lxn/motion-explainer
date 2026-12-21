@@ -26,7 +26,7 @@ const cmp = ['cmpX', 'cmpA', 'cmpS'];
 
 els.push(
   { id: 'hero', type: 'title', x: 440, y: 400, kicker: 'Microsoft Access', text: 'Una base de datos que cabe en un archivo', size: 72, maxw: 1000 },
-  { id: 'heroSub', type: 'text', x: 440, y: 610, align: 'start', text: 'Parte de Microsoft 365  ·  solo Windows  ·  para equipos pequeños', size: 26, tone: 'dim' },
+  { id: 'heroSub', type: 'text', x: 440, y: 610, align: 'start', text: 'Ejemplo de escritorio  ·  una tienda en Windows', size: 26, tone: 'dim' },
 
   // Panel de navegación: los objetos que viven dentro del .accdb
   { id: 'nav', type: 'zone', x: 195, y: 455, w: 250, h: 710, label: 'mi-negocio.accdb' },
@@ -35,7 +35,7 @@ els.push(
   { id: 'navF', type: 'box', x: 195, y: 440, w: 200, h: 104, label: 'Formularios', icon: 'laptop' },
   { id: 'navR', type: 'box', x: 195, y: 565, w: 200, h: 104, label: 'Informes', icon: 'file' },
   { id: 'navM', type: 'box', x: 195, y: 690, w: 200, h: 104, label: 'Macros y VBA', icon: 'zap' },
-  { id: 'objT', type: 'title', x: 470, y: 420, kicker: 'Un archivo .accdb', text: 'Cada tipo de objeto es una característica', size: 52, maxw: 960 },
+  { id: 'objT', type: 'title', x: 470, y: 420, kicker: 'Un archivo .accdb', text: 'Cinco objetos que usaremos', size: 52, maxw: 960 },
 
   { id: 'cliT', type: 'text', x: 1090, y: 200, align: 'start', text: 'Clientes', size: 26, weight: 700 },
   { id: 'pedT', type: 'text', x: 430, y: 200, align: 'start', text: 'Pedidos', size: 26, weight: 700 },
@@ -58,7 +58,7 @@ table('res', 1090, 610, [['Nombre', 190], ['Fecha', 120], ['Total', 110]],
 
 els.push(
   { id: 'nKey', type: 'note', x: 700, y: 640, w: 460, tone: 'accent', title: 'Clave principal',
-    text: 'Identifica cada registro y nunca se repite. Access crea el campo Id (Autonumeración) por ti.' },
+    text: 'Identifica cada registro y nunca se repite. En esta tabla usamos el campo Id de tipo Autonumeración.' },
 
   { id: 'rel', type: 'arrow', from: 'cli-h0', to: 'ped-h3', label: 'uno a varios', glow: true },
   { id: 'one', type: 'text', x: 1078, y: 226, text: '1', size: 22, weight: 700, tone: 'accent' },
@@ -75,7 +75,7 @@ els.push(
   { id: 'form', type: 'frame', kind: 'window', x: 640, y: 710, w: 460, h: 220, title: 'Formulario: Pedidos', size: 20, typed: 0,
     lines: ['Fecha:       20/02', 'Total:       $950', 'ClienteId:   2  (Luis Pérez)', '◀   Registro 5 de 5   ▶'] },
   { id: 'af', type: 'arrow', from: 'form', to: 'ped-4-1' },
-  { id: 'nSave', type: 'note', x: 1295, y: 690, w: 400, tone: 'accent', title: 'Sin botón Guardar',
+  { id: 'nSave', type: 'note', x: 1295, y: 690, w: 400, tone: 'accent', title: 'Guardado del registro',
     text: 'Access guarda el registro en la tabla al pasar al siguiente o al cerrar el formulario.' },
 
   { id: 'rep', type: 'frame', kind: 'window', x: 860, y: 690, w: 660, h: 230, title: 'Informe: Ventas por cliente', size: 18, mono: true, typed: 0,
@@ -84,7 +84,7 @@ els.push(
   { id: 'ar1', type: 'arrow', from: [650, 500], to: [700, 566] },
   { id: 'ar2', type: 'arrow', from: [1295, 410], to: [1040, 566] },
   { id: 'nPdf', type: 'note', x: 1370, y: 690, w: 300, tone: 'accent', title: 'Compartir',
-    text: 'Se imprime o se exporta a PDF en un clic.' },
+    text: 'Puedes imprimirlo o exportarlo a PDF.' },
 
   { id: 'vba', type: 'code', x: 900, y: 330, w: 700, title: 'Módulo VBA: Cierre de mes', size: 26,
     lines: ['Private Sub btnCerrarMes_Click()', '    DoCmd.OpenQuery "PedidosDelMes"', '    DoCmd.OutputTo acOutputReport, _', '        "VentasPorCliente", acFormatPDF', 'End Sub'] },
@@ -105,13 +105,19 @@ els.push(
   { id: 'cmpX', type: 'note', x: 560, y: 330, w: 360, size: 22, title: 'Excel',
     text: 'Una lista o cálculos: una tabla, pocos datos, una persona.' },
   { id: 'cmpA', type: 'note', x: 950, y: 330, w: 360, size: 22, tone: 'accent', title: 'Access',
-    text: 'Varias tablas relacionadas, formularios e informes. Equipo pequeño en Windows; archivo de hasta 2 GB.' },
+    text: 'Varias tablas relacionadas, formularios e informes. Windows. Los 2 GB incluyen objetos del sistema.' },
   { id: 'cmpS', type: 'note', x: 1340, y: 330, w: 360, size: 22, tone: 'info', title: 'SQL Server o app web',
     text: 'Muchos usuarios a la vez, acceso desde web o celular, mucho volumen.' },
   { id: 'end', type: 'title', x: 400, y: 680, kicker: 'En resumen', text: 'Datos relacionados, equipo pequeño, Windows: Access.', size: 52, maxw: 1140 },
 );
 
+const sample = { archivo: 'que-es-access.scene.js', titulo: 'Pedidos de ejemplo',
+  ubicacion: 'Tablas cli, ped y res. El cliente 9 no existe. El quinto pedido aceptado es de $950.', primaria: true };
+const ms = slug => ({ url: 'https://support.microsoft.com/en-us/access/' + slug, primaria: true });
+const basics = ms('database-basics');
+
 Motion.scene({
+  detalle: 'profundo', investigacion: 1, grafica: 'rico', permitirNoVerificado: false,
   title: '¿Qué es Microsoft Access?',
   subtitle: 'Qué es y qué trae: **tablas**, **relaciones**, **consultas**, **formularios**, **informes**, **macros** y **datos externos**',
   eyebrow: 'Bases de datos',
@@ -119,16 +125,19 @@ Motion.scene({
   elements: els,
   steps: [
     { title: '¿Qué es Access?',
-      say: 'Microsoft Access es un programa de **bases de datos**. Guarda tus datos y las herramientas para usarlos en un solo archivo. Viene en varios planes de Microsoft 365 y funciona solo en Windows.',
+      estado: 'verificado', fuente: [basics, 'https://www.microsoft.com/en-us/microsoft-365/access'],
+      say: 'Microsoft Access es un programa de **bases de datos** para Windows. En este ejemplo, una tienda guarda sus pedidos, tablas y formularios en un archivo.',
       do: [{ show: 'hero' }, { show: 'heroSub', fx: 'up' }] },
 
     { title: 'Un archivo, cinco tipos de objetos',
-      say: 'Todo vive en un archivo **.accdb**. Su panel muestra cinco tipos de objetos: **tablas**, **consultas**, **formularios**, **informes** y **macros**. Cada uno es una característica de Access.',
+      estado: 'verificado', fuente: [basics, sample],
+      say: 'En este archivo **.accdb** veremos cinco tipos de objetos. Las tablas guardan datos. Con las consultas, formularios, informes y macros podemos usarlos. También existen módulos de código.',
       do: [{ hide: ['hero', 'heroSub'] }, { show: 'nav' }, { show: navs, stagger: .15 }, { show: 'objT' },
            { set: 'navT', sub: 'guardan' }, { set: 'navQ', sub: 'preguntan', with: true }, { set: 'navF', sub: 'capturan', with: true },
            { set: 'navR', sub: 'presentan', with: true }, { set: 'navM', sub: 'automatizan', with: true }] },
 
     { title: 'Tablas: donde viven los datos',
+      estado: 'verificado', fuente: [sample, ms('create-a-table-and-add-fields'), ms('add-or-change-a-table-s-primary-key-in-access')],
       say: 'Las **tablas** guardan los datos en filas y columnas, como Excel, pero cada campo tiene un **tipo**: texto, número, fecha, moneda o sí/no. La **clave principal** identifica cada registro.',
       do: [{ hide: 'objT' }, { set: navs, sub: '', with: true }, { set: 'navT', tone: 'accent', sub: 'Clientes' },
            { show: 'cliT' }, { show: all('cli'), stagger: .03 },
@@ -138,6 +147,7 @@ Motion.scene({
            { unhighlight: '*' }, { highlight: [...row('ds', 0), ...col('cli', 0)], tone: 'accent' }, { show: 'nKey' }] },
 
     { title: 'Relaciones: cada dato una sola vez',
+      estado: 'verificado', fuente: [sample, ms('create-edit-or-delete-a-relationship')],
       say: 'Las **relaciones** conectan tablas. Pedidos guarda solo el número del cliente, no su nombre. Con **integridad referencial**, Access rechaza pedidos de clientes que no existen.',
       do: [{ hide: ['lblCampo', 'lblReg', 'dsT', ...all('ds'), 'key', 'nKey'] }, { unhighlight: '*', with: true },
            { show: 'pedT' }, { show: all('ped', 4), stagger: .02 }, { set: 'navT', sub: 'Clientes · Pedidos' },
@@ -147,6 +157,8 @@ Motion.scene({
            { pulse: 'ped-4-3', tone: 'bad' }, { show: 'nRI' }] },
 
     { title: 'Consultas: preguntas a tus datos',
+      estado: 'inferido', fuente: [sample, ms('introduction-to-queries'), ms('examples-of-query-criteria')],
+      motivo: "Solo $1,500 y $2,200 superan $1,000 en la tabla de pedidos.",
       say: 'Las **consultas** responden preguntas: ¿qué pedidos pasan de mil pesos? Las diseñas arrastrando campos o escribes **SQL**. El resultado se calcula al momento, con los datos de hoy.',
       do: [{ hide: [...row('ped', 4), 'nRI'] }, { unhighlight: '*', with: true }, { set: 'navT', tone: 'plain', with: true },
            { show: 'qry' }, { show: ['aq1', 'aq2'] }, { flow: 'aq1' }, { flow: 'aq2', with: true }, { line: 'qry', n: 3 },
@@ -154,7 +166,8 @@ Motion.scene({
            { highlight: ['ped-1-2', 'ped-2-2'], tone: 'ok' }, { set: 'navQ', sub: 'Pedidos grandes', tone: 'accent' }] },
 
     { title: 'Formularios: pantallas para capturar',
-      say: 'Los **formularios** son pantallas para capturar y editar un registro a la vez, sin tocar la tabla. No hay botón Guardar: Access guarda al pasar al siguiente registro.',
+      estado: 'verificado', fuente: [sample, basics, ms('ways-to-add-edit-and-delete-records')],
+      say: 'Con este **formulario** editamos un pedido a la vez. Al pasar al siguiente registro, Access guarda los cambios válidos en la tabla.',
       do: [{ hide: ['qry', 'aq1', 'aq2', 'aqr', 'resT', ...all('res')] }, { unhighlight: '*', with: true }, { set: 'navQ', tone: 'plain', with: true },
            { show: 'form' }, { set: 'form', typed: 1, dur: 2.5, ease: 'linear' },
            { set: 'ped-4-1', label: '20/02', dur: .01 }, { set: 'ped-4-2', label: '$950', dur: .01, with: true },
@@ -163,19 +176,23 @@ Motion.scene({
            { highlight: row('ped', 4), tone: 'ok' }, { set: 'navF', sub: 'Pedidos', tone: 'accent' }, { show: 'nSave' }] },
 
     { title: 'Informes: para imprimir y compartir',
+      estado: 'inferido', fuente: [sample, basics, ms('set-print-options-in-access')],
+      motivo: "La suma de los cinco pedidos aceptados es $3,000 + $1,550 + $1,500 = $6,050.",
       say: 'Los **informes** agrupan y suman para presentar: ventas por cliente, con su total. Se imprimen o se exportan a **PDF** para compartirlos.',
       do: [{ hide: ['form', 'af', 'nSave'] }, { unhighlight: '*', with: true }, { set: 'navF', tone: 'plain', with: true },
            { show: 'rep' }, { show: ['ar1', 'ar2'] }, { flow: 'ar1' }, { flow: 'ar2', with: true },
            { set: 'rep', typed: 1, dur: 2.5, ease: 'linear' }, { set: 'navR', sub: 'Ventas por cliente', tone: 'accent' }, { show: 'nPdf' }] },
 
     { title: 'Macros y VBA: automatiza',
-      say: 'Las **macros** y el código **VBA** automatizan tareas. Por ejemplo, un botón que ejecuta la consulta del mes y guarda el informe en PDF: diez clics se vuelven uno.',
+      estado: 'verificado', fuente: [sample, ms('introduction-to-access-programming'), 'https://learn.microsoft.com/en-us/office/vba/api/access.docmd.outputto'],
+      say: 'Las **macros** y el código **VBA** automatizan tareas. Por ejemplo, un botón que ejecuta la consulta del mes y guarda el informe en PDF. Access pide la ruta del archivo.',
       do: [{ hide: ['rep', 'ar1', 'ar2', 'nPdf', 'pedT', ...all('ped'), 'cliT', ...all('cli'), 'rel', 'one', 'many'] },
            { set: 'navR', tone: 'plain', with: true }, { show: 'btn', fx: 'zoom' }, { show: 'vba' },
            { show: 'abtn' }, { flow: 'abtn', label: 'clic' }, { line: 'vba', n: 2 }, { line: 'vba', n: 3 },
            { set: 'navM', sub: 'Cierre de mes', tone: 'accent' }, { set: 'navR', tone: 'ok', with: true }, { show: 'nMacro' }] },
 
     { title: 'Datos externos: Excel, SharePoint, SQL Server',
+      estado: 'verificado', fuente: [ms('import-or-link-to-data-in-an-excel-workbook'), ms('import-link-or-move-data-to-sharepoint'), ms('import-or-link-to-data-in-an-sql-server-database')],
       say: 'Access se conecta con otros datos. Puedes **importar** o **vincular** hojas de Excel, listas de SharePoint y bases como **SQL Server**. Un vínculo lee los datos donde están, sin copiarlos.',
       do: [{ hide: ['btn', 'vba', 'abtn', 'nMacro'] }, { set: ['navM', 'navR'], tone: 'plain', with: true },
            { show: ['xls', 'shp', 'sql'], stagger: .15 }, { show: ['lx', 'ls', 'lq'], stagger: .12 },
@@ -183,6 +200,8 @@ Motion.scene({
            { set: 'navT', sub: 'locales y vinculadas', tone: 'accent' }, { show: 'nLink' }] },
 
     { title: '¿Cuándo usar Access?',
+      estado: 'inferido', fuente: [ms('ways-to-share-an-access-desktop-database'), 'https://support.microsoft.com/en-gb/excel/using-access-or-excel-to-manage-your-data', 'https://support.microsoft.com/en-gb/access/access-specifications'],
+      motivo: "Es una recomendación para este equipo y sus datos relacionados. La concurrencia y el despliegue pueden cambiar la decisión.",
       say: 'Usa Access cuando tus datos tienen **varias tablas relacionadas** y los usa un equipo pequeño en Windows. Para una lista simple basta Excel; para muchos usuarios o una app web, un servidor.',
       do: [{ hide: ext }, { set: 'navT', tone: 'plain', sub: '', with: true },
            { show: cmp, stagger: .2 }, { highlight: 'cmpA', tone: 'accent' },

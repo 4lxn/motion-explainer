@@ -5,11 +5,16 @@ All notable changes. Versions follow [semver](https://semver.org): a scene that 
 ## [Unreleased]
 
 ### Added
+- A four-field setup form and a single learning-goal question. The skill supports native forms and a plain-text fallback.
+- Per-step and per-element references, explicit permission for unverified material, a bilingual sources panel (R), a downloadable claim table and `motion sources`. Set `MOTION_REQUIRE_SOURCES=1` to reject legacy scenes or `MOTION_CLAIMS=1` to save the table during the same build.
+- Four graphic presets, 24 original SVG icons, moving gears, a sourced gear lesson, a phone layout and screenshot controls for graphics, viewport and sources.
 - `motion record`: MP4, WebM or GIF of an explainer, narration mixed in; `N-M` records a step range.
 - `image` element: a local png, jpg, gif, webp or svg (screenshot, logo, diagram), embedded at build so the page stays offline; `fit`, `radius`, caption. Remote URLs, missing files and other formats fail the build with the reason.
 - Rich mode in the skill: "rich", "cinematic" or naming graphics gets a graphic on every step.
 
 ### Changed
+- Image elements may contain nested citations. The image scanner skips comments and quoted examples.
+- Builds validate a temporary file before replacing an existing player. All gallery scene sources include evidence. Unchanged static holds reuse the rendered SVG. Presets add smooth camera moves and preserve the current view on interruption.
 - An arrow's label chip fades out of the way while a flow packet passes over it.
 - More natural Spanish narration: read at 0.88× (Kokoro's Spanish voices ran ~40% faster than English),
   from the phonemes those voices were trained on (diphthongs and "ch" as one symbol). The

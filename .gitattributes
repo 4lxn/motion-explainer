@@ -1,0 +1,3 @@
+# The gallery consists of offline builds. Review source changes in engine/ and examples/.
+docs/*.html linguist-generated=true
+docs/index.html linguist-generated=false

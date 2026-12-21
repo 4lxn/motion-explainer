@@ -23,6 +23,15 @@ document.addEventListener('DOMContentLoaded', () => {
   p.play();
   run(1);
   ok('playing starts the step 1 clip at the playhead', !a.paused && Math.abs(a.currentTime - p.t) < .35, [a.paused, a.currentTime, p.t]);
+  const pausedTime = p.t;
+  p.showSources(true);
+  ok('sources pause narration synchronously', !p.playing && a.paused && p.t === pausedTime);
+  ok('sources use the language of an English lesson', document.getElementById('sourceTitle').textContent === 'Sources' &&
+    document.getElementById('saveSources').download === 'claims.md' && document.getElementById('sourceStatus').textContent === 'verified');
+  p.showSources(false);
+  ok('closing the panel does not unexpectedly restart voice', !p.playing && a.paused && p.t === pausedTime);
+  p.play(); run(.1);
+  ok('play resumes from the same passage', !a.paused && Math.abs(a.currentTime - p.t) < .35);
   p.pause();
   run(.1);
   ok('pause pauses the clip', a.paused);
@@ -73,6 +82,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const pick = document.getElementById('sVoice'), d = p.voices.ef_dora[0].el;
   ok('picker lists every voice, first one playing', pick && [...pick.options].map(o => o.value).join() === 'af_heart,ef_dora' && p.voice === p.voices.af_heart);
+  const beforePick = p.t;
+  pick.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+  ok('the voice picker owns its arrow keys', p.t === beforePick && !p.playing);
+  p.pause();
   ok('picker shows names, not ids', [...pick.options].map(o => o.textContent).join() === 'Heart,Dora', [...pick.options].map(o => o.textContent));
   p.seek(0);
   p.play();

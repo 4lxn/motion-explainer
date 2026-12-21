@@ -42,6 +42,7 @@ RATE = {"es": 0.88}
 # symbol ("hay" ˈa^ɪ -> ˈI, "ch" t^ʃ -> ʧ). kokoro-onnx skips that step, so it is done here.
 TIED = sorted({"a^ɪ": "I", "a^ʊ": "W", "d^z": "ʣ", "d^ʒ": "ʤ", "e^ɪ": "A", "o^ʊ": "O", "ə^ʊ": "Q",
                "s^s": "S", "t^s": "ʦ", "t^ʃ": "ʧ", "ɔ^ɪ": "Y"}.items())
+# Clean-up only: cut rumble and level loudness. The old chorus/echo "AI sheen" made voices sound doubled.
 EFFECT = "highpass=f=90,loudnorm=I=-16:TP=-1.5"
 
 
@@ -168,7 +169,7 @@ def main():
             print(f"voice {voice} step {step['k'] + 1}: {clips[-1]['dur']}s", file=sys.stderr)
         sets[voice] = clips
 
-    meta = {"model": "kokoro-v1.0.int8", "speed": speed, "effect": EFFECT, "voices": sets}
+    meta = {"model": "kokoro-v1.0.int8", "speed": speed, "rate": RATE, "effect": EFFECT, "voices": sets}
     with open(os.path.join(out, "voice.json"), "w") as fh:
         json.dump(meta, fh, indent=1)
     embedded = {}

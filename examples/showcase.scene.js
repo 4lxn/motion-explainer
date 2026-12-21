@@ -1,11 +1,16 @@
 // Resource showcase: icons, kinetic type, frames, charts, the hud theme and effects in one short story.
+// These values are design inputs. They make no claim about a real deployment.
+const demo = { archivo: 'showcase.scene.js', titulo: 'Fictional release', ubicacion: 'Demo terminal, stage times, status screen and daily error series', primaria: true };
+const pushDocs = { url: 'https://git-scm.com/docs/git-push', titulo: 'Git · git push', ubicacion: 'Description' };
+
 Motion.scene({
+  detalle: 'medio', investigacion: 1, grafica: 'extra rico', permitirNoVerificado: false,
   title: 'From git push to production',
   theme: 'hud',
   backdrop: 'grid',
   elements: [
     { id: 'dust', type: 'particles', x: 800, y: 450, w: 1600, h: 900, n: 70, mode: 'drift', alpha: .55 },
-    { id: 'hero', type: 'title', x: 170, y: 410, kicker: 'Release pipeline', text: 'From git push to production', size: 84, maxw: 1100 },
+    { id: 'hero', type: 'title', x: 170, y: 410, kicker: 'Simulated release', text: 'From git push to production', size: 84, maxw: 1100 },
 
     { id: 'term', type: 'frame', kind: 'terminal', x: 560, y: 330, w: 760, h: 300, title: 'zsh  ~/app', typed: 0,
       lines: ['$ git push origin main', 'Enumerating objects: 42, done.', 'To github.com:team/app.git', '   9f2c1a0..7d4e3b2  main -> main', '$ '] },
@@ -21,9 +26,9 @@ Motion.scene({
 
     { id: 'times', type: 'chart', kind: 'bar', x: 800, y: 270, w: 640, h: 260, data: [14, 11, 9, 12],
       labels: ['build', 'test', 'scan', 'deploy'], fmt: '{} min', max: 16 },
-    { id: 'saved', type: 'text', x: 800, y: 455, text: 'Caching cut the pipeline from 46 to 15 minutes', size: 26, tone: 'fg' },
+    { id: 'saved', type: 'text', x: 800, y: 455, text: 'Example totals · 46 min before, 15 min after', size: 26, tone: 'fg' },
 
-    { id: 'site', type: 'frame', kind: 'browser', x: 800, y: 330, w: 720, h: 380, title: 'status.app.dev' },
+    { id: 'site', type: 'frame', kind: 'browser', x: 800, y: 330, w: 720, h: 380, title: 'status.example.com' },
     { id: 'okicon', type: 'icon', name: 'shield-check', x: 800, y: 270, size: 72, tone: 'ok', fx: 'bounce' },
     { id: 'oktext', type: 'text', x: 800, y: 390, text: 'All systems operational', size: 36, fx: 'type', markTone: 'ok' },
 
@@ -34,30 +39,37 @@ Motion.scene({
   ],
   steps: [
     { title: 'A release in six steps',
-      say: 'This is how one commit becomes a live release: push, build, test, deploy, and check that it worked.',
+      estado: 'verificado', fuente: demo,
+      say: 'Follow a **fictional release** from one commit through the build, tests, deployment and a status check.',
       do: [{ show: 'dust', dur: 1.2 }, { show: 'hero', with: true }] },
 
     { title: 'Push',
+      estado: 'verificado', fuente: [demo, pushDocs],
       say: 'It starts in the terminal. **git push** sends the commit to the shared repository.',
       do: [{ hide: 'hero' }, { show: 'term' }, { set: 'term', typed: 1, dur: 2.6, ease: 'linear' },
            { show: 'repo', fx: 'zoom' }, { show: 'push' }, { flow: 'push' }] },
 
     { title: 'The pipeline',
+      estado: 'verificado', fuente: demo,
       say: 'The repository starts a pipeline: **build** the package, **test** it, then **deploy** it.',
       do: [{ hide: ['term', 'push'] }, { show: ['build', 'test', 'ship'], stagger: .18 },
            { show: ['a1', 'a2', 'a3'], stagger: .15 }, { flow: ['a1', 'a2', 'a3'] }, { pulse: 'ship' }] },
 
     { title: 'Faster with a cache',
-      say: 'Each stage used to take minutes. Caching dependencies made every bar shorter.',
+      estado: 'inferido', fuente: demo,
+      motivo: "The two illustrative serial totals are 14 + 11 + 9 + 12 = 46 and 6 + 4 + 3 + 2 = 15 minutes.",
+      say: 'In this simulated run, we add a scan and compare four serial stages before and after caching. The example totals drop from 46 to 15 minutes.',
       do: [{ hide: ['repo', 'a1'] }, { show: 'times' }, { set: 'times', data: [6, 4, 3, 2], dur: 1.4, ease: 'elastic', at: 2 },
            { show: 'saved', fx: 'words', with: true }, { set: 'saved', mark: 1, dur: .8 }] },
 
     { title: 'Check the release',
+      estado: 'verificado', fuente: demo,
       say: 'After deploy, the status page should say everything is healthy.',
       do: [{ hide: ['times', 'saved'] }, { show: 'site' }, { show: 'okicon' }, { show: 'oktext' }, { set: 'oktext', mark: 1 }] },
 
     { title: 'Shipped',
-      say: 'Errors dropped all week after the release. Shipped.',
+      estado: 'verificado', fuente: demo,
+      say: 'In this example, the error rate rose on Wednesday but ended the week lower, at 0.5%.',
       do: [{ hide: ['site', 'okicon', 'oktext', 'build', 'test', 'ship', 'a2', 'a3'] }, { show: 'errs' },
            { show: 'done' }, { show: 'pop', with: true, dur: 1.4 }] },
   ],

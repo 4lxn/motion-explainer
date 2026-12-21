@@ -2,9 +2,9 @@
 
 # motion-explainer
 
-**Ask Claude to explain something. Get a motion-graphics animation you can pause, step through and zoom into.**
+**Pause, step through a motion-graphics explanation and inspect the evidence behind it.**
 
-A [Claude Code](https://claude.com/claude-code) skill. One prompt in, one self-contained HTML player out,<br>narrated in English or Spanish if you want.
+A skill for Claude Code, Codex and other agents that can read [SKILL.md](SKILL.md).<br>One offline HTML file, with optional narration in English or Spanish.
 
 [**▶ Live demos**](https://4lxn.github.io/motion-explainer/) · [**Install**](#install) · [Prompts to try](#prompts-to-try) · [Narration](#narration-english-and-spanish) · [Scene format](REFERENCE.md)
 
@@ -18,7 +18,25 @@ A [Claude Code](https://claude.com/claude-code) skill. One prompt in, one self-c
 
 </div>
 
-## One prompt in, one explainer out
+## Inspect a claim while watching
+
+Choose detail (brief, medium or deep), research (0–3), graphics (basic, medium, rich or extra rich) and whether visibly marked unverified information is allowed. The skill then asks one question about what you want to understand. A text form works when a host has no form tool. Default choices are medium detail, a quick source check, medium graphics and no unverified claims.
+
+Press **R** to pause the animation and see the current sources. The author distinguishes direct evidence, inferences with their reasoning, and unverified claims with a reason. Unverified visuals carry a dashed outline when tagged. The header downloads the full table. **Esc** returns to the player. The player checks evidence fields and never certifies a claim by itself.
+
+Try the [gear lesson](examples/engranajes.scene.js) locally. Each preset uses the same timeline, so the 18-tooth input always turns three times per revolution of the 54-tooth output.
+
+```sh
+bin/motion new gears evidence
+MOTION_REQUIRE_SOURCES=1 MOTION_CLAIMS=1 bin/motion build gears.scene.js
+MOTION_GRAPHICS=basico bin/motion shot gears.html 4
+MOTION_GRAPHICS=extra-rico bin/motion shot gears.html 4
+MOTION_SOURCES=1 MOTION_VIEWPORT=390x844 bin/motion shot gears.html 3
+```
+
+See [research, detail and graphics](REFERENCE.md#research-detail-and-graphics) for the exact source requirements. Level 0 works from existing material, level 1 checks each gap, level 2 compares independent sources and level 3 checks precise locations and calculations. Web search is optional. When documents are unavailable, the skill reports the gap.
+
+## Example prompt
 
 **Input**
 
@@ -27,7 +45,7 @@ A [Claude Code](https://claude.com/claude-code) skill. One prompt in, one self-c
 a latency chart, zoom into the auth service, hud theme.
 ```
 
-**Output** · [**▶ Watch it**](https://4lxn.github.io/motion-explainer/login-flow.html) (9 steps, 1:16, one 120 KB HTML file) · [scene source](examples/login-flow.scene.js)
+**Output** · [**▶ Watch it**](https://4lxn.github.io/motion-explainer/login-flow.html) (previous hosted version) · [current scene source](examples/login-flow.scene.js)
 
 | Step | What happens |
 |---|---|
@@ -35,8 +53,8 @@ a latency chart, zoom into the auth service, hud theme.
 | 3 | The request packet passes **through** the API gateway (its outline fills like a progress ring) on its way to the auth service |
 | 4 | The camera zooms **inside** the auth service: rate limit → bcrypt → sign JWT |
 | 5 | The packet goes into the users database and comes back with the password hash |
-| 6 | A latency chart: bcrypt takes ~250 ms of the request, **on purpose** |
-| 7–8 | A signed token travels back; later requests only check its signature |
+| 6 | The simulated latency chart allocates 250 ms to bcrypt in this legacy setup |
+| 7–8 | A signed token travels back. The service validates the token and checks authorization on later requests |
 
 **What Claude did in between**
 
@@ -47,16 +65,16 @@ a latency chart, zoom into the auth service, hud theme.
 4. opened the player
 ```
 
-Another one, from a plain prompt with no graphics named and no edits: [how DNS resolution works](https://4lxn.github.io/motion-explainer/dns-resolution.html), built from a real `dig +trace`.
+The [DNS example](examples/dns-resolution.scene.js) uses a simulated lookup with reserved addresses and illustrative timings.
 
 ## Why it's different
 
 | | What it means for you |
 |---|---|
-| **A player, not a video** | Play, pause, step with `←` `→`, scrub, change speed. Viewers go at their own pace. |
+| **Viewer controls** | Play, pause, step with `←` `→`, scrub, change speed. Viewers go at their own pace. |
 | **Zoom into anything** | Scroll or pinch to zoom, drag to pan, double-click a box to fly into it. Boxes can hold detail that only appears up close. |
-| **One HTML file** | Engine, scene and narration inlined. No network, no CDN, strict CSP. Email it, attach it to a PR, open it offline. |
-| **Checks its own work** | Every build is linted for overlaps, text that doesn't fit, arrows through boxes and off-canvas elements. Claude reviews a screenshot of every step before you see it. |
+| **One HTML file** | The engine, scene and narration are embedded. Playback is offline, and external source links open only when selected. Email it, attach it to a PR, open it offline. |
+| **Checks its own work** | Every build is linted for overlaps, text that doesn't fit, arrows through boxes and off-canvas elements. The skill asks the author to inspect each step and check the claim table. |
 | **Narrated, offline** | Local [Kokoro](https://github.com/thewh1teagle/kokoro-onnx) voices in English and Spanish, with a voice picker in the player. Nothing leaves your machine. |
 
 <div align="center">
@@ -81,7 +99,9 @@ Another one, from a plain prompt with no graphics named and no edits: [how DNS r
 git clone https://github.com/4lxn/motion-explainer ~/.claude/skills/motion-explainer
 ```
 
-Use one or the other; if both are installed, the plugin wins. Then ask:
+For [Claude Code](https://code.claude.com/docs/en/skills), choose the plugin or the local installation. [Codex](https://developers.openai.com/codex/skills/) can discover a symlink to the same skill folder under `~/.agents/skills/`. If using a different host, point it to `SKILL.md` and keep `bin/`, `engine/`, `examples/` and `tools/` alongside it. The command-line tools can also be used directly.
+
+Try this prompt.
 
 ```text
 /motion-explainer how TCP's three-way handshake works
@@ -115,7 +135,7 @@ Run `motion doctor` (plugin installs put `motion` on Claude's PATH) or `~/.claud
 
 Graphics are used only where they carry meaning, unless you name them: icons, charts, terminal / browser / phone mockups, kinetic titles, zooms, particles, the `hud` theme or a `glow` backdrop.
 
-Claude reads your code or docs first when the topic is your own system, and says "likely" in the narration for anything it inferred rather than checked.
+For your own system, start with authorized code and documentation. Cite the revision and location, then identify any assumptions needed for the explanation.
 
 ## Narration: English and Spanish
 
@@ -149,13 +169,16 @@ Every dependency is pinned, and the model files are checked against pinned SHA-2
 
 ## Examples
 
-| Explainer | Shows | Live |
+The hosted demos show earlier builds. Build the linked scenes locally for the current citations, controls and graphics.
+
+| Explainer | Shows | Hosted demo |
 |---|---|---|
+| [¿Cuántas vueltas da la rueda grande?](examples/engranajes.scene.js) | gear pair, primary references, derivation, four graphic presets, phone layout | build locally |
 | [GitHub Actions runners](examples/gha-self-hosted-runner.scene.js) | architecture, packets along arrows, zooming inside a box | [open](https://4lxn.github.io/motion-explainer/gha-self-hosted-runner.html) |
 | [Binary search](examples/binary-search.scene.js) | an algorithm; the steps come from a real run of the code | [open](https://4lxn.github.io/motion-explainer/binary-search.html) |
 | [Retries with jitter](examples/retry-jitter.scene.js) | an idea over time, live charts | [open](https://4lxn.github.io/motion-explainer/retry-jitter.html) |
 | [From git push to production](examples/showcase.scene.js) | icons, terminal and browser mockups, kinetic type, `hud` theme | [open](https://4lxn.github.io/motion-explainer/showcase.html) |
-| [DNS resolution](examples/dns-resolution.scene.js) | **made by the skill from one prompt, unedited**, with real `dig +trace` data | [open](https://4lxn.github.io/motion-explainer/dns-resolution.html) |
+| [DNS resolution](examples/dns-resolution.scene.js) | simulated DNS records, caching and authoritative sources | [open](https://4lxn.github.io/motion-explainer/dns-resolution.html) |
 | [How a login works](examples/login-flow.scene.js) | **rich visuals from one prompt**: hud theme, terminal that types, icons, zoom inside a service, latency chart, packets passing through components | [open](https://4lxn.github.io/motion-explainer/login-flow.html) |
 | [What is Microsoft Access?](examples/what-is-access.scene.js) | a product tour, **narrated** (English) | [open](https://4lxn.github.io/motion-explainer/what-is-access.html) |
 | [¿Qué es Microsoft Access?](examples/que-es-access.scene.js) | the same tour, **narrated in Spanish** with three voices | [abrir](https://4lxn.github.io/motion-explainer/que-es-access.html) |
@@ -164,6 +187,7 @@ Every dependency is pinned, and the model files are checked against pinned SHA-2
 
 | Key | Does | Key | Does |
 |---|---|---|---|
+| `R` | pause and toggle sources | `Esc` | close sources or help |
 | `Space` | play / pause | `S` | step mode: pause after each step |
 | `←` `→` | previous / next step | `[` `]` | slower / faster |
 | scroll, pinch | zoom | `T` | light / dark |
@@ -177,8 +201,9 @@ Add `#4` to the URL to open at step 4.
 The skill drives `bin/motion`, and you can too:
 
 ```sh
-motion new   my-topic architecture   # start from a template: architecture | algorithm | idea | story
-motion build my-topic.scene.js       # inline everything into my-topic.html, then lint it
+motion new   my-topic architecture   # architecture | algorithm | idea | story | evidence
+motion build my-topic.scene.js       # lint before replacing my-topic.html
+motion sources my-topic.html         # full Markdown claim table
 motion shot  my-topic.html           # one PNG with every step (add 4 or 4@1.5 for one step, mid-motion)
 motion open  my-topic.html           # chromeless 1440x900 window
 motion voice my-topic.scene.js       # narrate, then build again
@@ -193,7 +218,7 @@ A scene is a small JS file: declare every element, then the steps that reveal an
 ```js
 Motion.scene({
   title: 'Cache hit vs miss',
-  lang: 'en',
+  lang: 'en', detalle: 'breve', investigacion: 0, grafica: 'medio', permitirNoVerificado: false,
   elements: [
     { id: 'app',   type: 'box', x: 300,  y: 450, label: 'App' },
     { id: 'cache', type: 'box', x: 800,  y: 450, label: 'Cache', tone: 'accent' },
@@ -202,9 +227,11 @@ Motion.scene({
     { id: 'a2', type: 'arrow', from: 'cache', to: 'db' },
   ],
   steps: [
-    { title: 'Ask the cache first', say: 'The app checks the cache before the database.',
+    { title: 'Ask the cache first', say: 'Here the app checks the cache before the database.',
+      estado: 'verificado', fuente: { cita: 'Illustrative model', ubicacion: 'First flow on a1' },
       do: [{ show: ['app', 'cache', 'a1'] }, { flow: 'a1', label: 'GET' }] },
-    { title: 'Miss: go to the database', say: 'On a **miss**, the cache asks the database and keeps the answer.',
+    { title: 'Miss: go to the database', say: 'On a **miss**, this cache asks the database and keeps the answer.',
+      estado: 'verificado', fuente: { cita: 'Illustrative model', ubicacion: 'Two flows on a2, then cache pulse' },
       do: [{ show: ['db', 'a2'] }, { flow: 'a2' }, { flow: 'a2', reverse: true, label: 'row' }, { pulse: 'cache', tone: 'ok' }] },
   ],
 });
@@ -218,18 +245,18 @@ error step 2: unknown id 'dbb'. Did you mean 'db'?
 error js: Uncaught ReferenceError: lable is not defined (my-topic.scene.js:14)
 ```
 
-Elements: boxes, circles, text, arrows, zones, notes, code panels, icons, charts, images (your own screenshots and diagrams, embedded at build), terminal, browser and window mockups, kinetic titles, particles. Actions: `show`, `hide`, `set`, `move`, `flow`, `focus`, `camera`, `pulse`, `line` and more. The full format is in [REFERENCE.md](REFERENCE.md).
+Elements include boxes, circles, gears, text, arrows, zones, notes, code panels, icons, charts, images (your own screenshots and diagrams, embedded at build), terminal, browser and window mockups, kinetic titles, particles. Actions: `show`, `hide`, `set`, `move`, `flow`, `focus`, `camera`, `pulse`, `line` and more. The full format is in [REFERENCE.md](REFERENCE.md).
 
 ## FAQ
 
 <details>
 <summary><b>Does it need the internet?</b></summary>
-Only to install. Building, linting, narrating and playing all run locally, and the built page cannot load anything from the network.
+Building, linting, exporting the claims table and playback run locally. Online research, initial voice setup and opening web citations require network access.
 </details>
 
 <details>
 <summary><b>How do I share one?</b></summary>
-Send the <code>.html</code> file, or host it anywhere static (these demos are on GitHub Pages). Silent explainers are about 100 KB; narration adds roughly 1 MB per voice. For places that only play video (X, LinkedIn, Slack), <code>motion record</code> turns it into an MP4 with the narration, a WebM, or a GIF; pass a step range like <code>3-6</code> for a short clip. Needs <code>ffmpeg</code> and Node 22+.
+Send the <code>.html</code> file, or host it anywhere static (these demos are on GitHub Pages). The silent gear lesson is about 155 KB. Embedded audio and images increase the file size. For places that only play video (X, LinkedIn, Slack), <code>motion record</code> turns it into an MP4 with the narration, a WebM, or a GIF; pass a step range like <code>3-6</code> for a short clip. Needs <code>ffmpeg</code> and Node.js 16 or newer.
 </details>
 
 <details>
@@ -239,7 +266,7 @@ Yes. Edit the <code>.scene.js</code> (or ask Claude to) and build again. Don't e
 
 <details>
 <summary><b>Why not a video, slides or a diagram?</b></summary>
-A video plays at one speed and can't be zoomed. Slides lose the movement. A static diagram shows the parts but not the order things happen in. A step player keeps all three: movement, pacing and detail on demand.
+The step player lets viewers pause a moving explanation, revisit individual steps, zoom into details and inspect supporting evidence.
 </details>
 
 ## How it works
@@ -251,7 +278,7 @@ scene.js ──► motion build ──► one .html (engine + scene + voice inli
                                  └─► motion shot           (a PNG per step that Claude reviews)
 ```
 
-`engine/player.js` compiles the scene into tweens and paints SVG. `bin/motion` is plain bash 3.2. `tools/voice.py` runs Kokoro locally.
+`engine/evidence.js` validates declared claims and formats the panel and table. `engine/player.js` compiles the scene into tweens and paints SVG. `bin/motion` is plain bash 3.2. `tools/voice.py` runs Kokoro locally.
 
 ## Updating and contributing
 

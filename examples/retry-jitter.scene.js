@@ -109,7 +109,7 @@ const normal = [0.0, 0.5, 0.25, 1.1, 0.8, 1.5, 0.35, 1.3];   // unsynchronized: 
 
 const steps = [
   { title: 'Many clients, one server',
-    say: 'Eight clients call the same server. On a normal day their calls are spread out in time, so the server only sees a few at once and keeps up.',
+    say: 'Eight clients call the same **simulated** server. Their calls usually reach it at different times.',
     do: [{ show: clients.map(i => `c${i}`), stagger: .06 }, { show: 'server' }, { show: arrows, fx: 'draw', stagger: .04 },
          ...clients.map(i => ({ flow: `a${i}`, at: 2.6 + normal[i], tone: 'ok' }))] },
 
@@ -140,13 +140,13 @@ const steps = [
     do: [{ focus: [...attempt(2), 'b3', 'capline', 'caplabel', 'server', 'loadz', 'lanes', 'gaveup'] }, { show: 'gaveup', with: true }, { pulse: 'b3', tone: 'bad' }, { pulse: 'server', tone: 'bad', with: true }] },
 
   { title: 'Add jitter: randomize each wait',
-    say: 'Jitter makes each client sleep a **random** time between 0 and its backoff delay. The windows still double, but the clients drift apart, so retries spread out instead of landing in one tick.',
+    say: 'Full jitter draws a **random** delay up to the current backoff. This drawing resamples very short gaps so you can tell the dots apart.',
     do: [{ unfocus: true }, { hide: 'gaveup', with: true }, { hide: 'code1', dur: .3 }, { show: 'code2', with: true }, { line: 'code2', n: 4 },
          { ...moveTo(jitter), dur: 1.4 },
          ...barTo(counts(jitter), 'plain'), { set: 'server', tone: 'warn', sub: 'recovering' }] },
 
   { title: 'The herd dissolves',
-    say: 'The first retries still collide, but each window is twice as wide, so the crowd thins every round. Soon each tick is under capacity, and each client gets through and stops retrying.',
+    say: 'The first retries still collide. **In this run**, all eight clients eventually get through and stop retrying. A different draw can have a different outcome.',
     do: [...clients.flatMap(i => [1, 2, 3, 4].map(k => (k < J.win[i] ? { set: dot(i, k), tone: 'bad' }
            : k === J.win[i] ? { set: dot(i, k), tone: 'ok' } : { hide: dot(i, k) })).map((a, j) => (j || i ? { ...a, with: true } : a))),
          ...barTo(J.cnt, (n, b) => (b === 0 || n > CAP ? 'bad' : 'ok')),
@@ -157,10 +157,16 @@ const steps = [
     do: [{ show: 'both' }, { line: 'code2', n: 5 }] },
 ];
 
+const simulation = { archivo: 'retry-jitter.scene.js', titulo: 'Illustrative simulation', primaria: true,
+  ubicacion: 'N = 8, capacity = 3, seed = 36. See jitter and judge(). Tiny gaps are resampled to keep dots legible.' };
+const aws = { url: 'https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/', titulo: 'AWS · Exponential Backoff and Jitter', ubicacion: 'Full Jitter' };
+const limits = { url: 'https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/', titulo: 'Amazon Builders’ Library', ubicacion: 'Retries and backoff' };
+
 Motion.scene({
+  detalle: 'profundo', investigacion: 1, grafica: 'rico', permitirNoVerificado: false,
   title: 'Why retries need exponential backoff with jitter',
   subtitle: 'Synchronized retries keep knocking a recovering server over; backoff spreads them in **time**, jitter spreads them across **clients**',
   eyebrow: 'Distributed systems',
   elements,
-  steps,
+  steps: steps.map(s => ({ ...s, estado: 'verificado', fuente: [simulation, aws, limits] })),
 });

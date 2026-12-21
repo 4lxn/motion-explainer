@@ -1,11 +1,19 @@
 // Rich-visuals example. Prompt: "Explain a login flow. Icon on every box, a terminal mockup for the curl
 // call, a latency chart, zoom into the auth service, hud theme."
 // Also shows flow hand-offs: the packet passes through the gateway and the database instead of vanishing.
-const req = ['$ curl -X POST api.example.com/login \\', `    -d '{"email":"ana@example.com","password":"••••••••"}'`];
+const req = ['$ curl --json @- https://api.example.com/login \\', `    <<< '{"email":"ana@example.com","password":"••••••••"}'`];
 const res = ['', '{ "token": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJhbmEi…" }', '$ '];
 
+// An illustrative signed-token flow, with fictional timings and a legacy verifier.
+const scenario = { archivo: 'login-flow.scene.js', titulo: 'Sample configuration', ubicacion: 'Example gateway, limit of five, public-key verification and synthetic latencies. No measurements.' };
+const owasp = (topic, ubicacion) => ({ url: 'https://cheatsheetseries.owasp.org/cheatsheets/' + topic + '_Cheat_Sheet.html', titulo: 'OWASP · ' + topic.replaceAll('_', ' '), ubicacion });
+const api = owasp('REST_Security', 'HTTPS, access control and JWT claim validation');
+const storage = owasp('Password_Storage', 'Work factors and bcrypt in legacy systems');
+const throttle = owasp('Authentication', 'Login throttling');
+
 Motion.scene({
-  title: 'How a login works',
+  detalle: 'profundo', investigacion: 1, grafica: 'extra rico', permitirNoVerificado: false,
+  title: 'A signed-token login · illustrative flow',
   subtitle: 'From one `curl` to a signed token, and why the slow part is slow **on purpose**',
   eyebrow: 'Security',
   theme: 'hud',
@@ -33,56 +41,66 @@ Motion.scene({
     { id: 'ad', type: 'arrow', from: 'auth', to: 'db' },
 
     { id: 'lat', type: 'chart', kind: 'bar', x: 1150, y: 300, w: 600, h: 250, data: [2, 4, 250, 1], labels: ['gateway', 'DB lookup', 'bcrypt', 'sign'], fmt: '{} ms', max: 280 },
-    { id: 'slow', type: 'text', x: 1150, y: 470, text: 'bcrypt is slow on purpose: guessing passwords gets slow too', size: 24, markTone: 'warn' },
+    { id: 'slow', type: 'text', x: 1150, y: 470, text: 'Example latencies · bcrypt is slow by design', size: 24, markTone: 'warn' },
 
     { id: 'ok', type: 'icon', name: 'shield-check', x: 650, y: 585, size: 56, tone: 'ok', fx: 'bounce' },
-    { id: 'nfast', type: 'note', x: 1180, y: 420, w: 520, tone: 'ok', title: 'Later requests skip the database',
-      text: 'The gateway checks the token signature with the public key. No password, no DB call, about a millisecond.' },
+    { id: 'nfast', type: 'note', x: 1180, y: 420, w: 520, tone: 'ok', title: 'A local authorization check',
+      text: 'In this example the gateway checks the signature, claims and permissions locally.' },
 
-    { id: 'end', type: 'title', x: 800, y: 300, align: 'middle', kicker: 'In short', text: 'Check the password once, then trust the signature.', size: 52, maxw: 1200, fx: 'scramble' },
+    { id: 'end', type: 'title', x: 800, y: 300, align: 'middle', kicker: 'In short', text: 'Check the token and permissions on every request.', size: 52, maxw: 1200, fx: 'scramble' },
     { id: 'pop', type: 'particles', x: 800, y: 300, w: 900, h: 300, n: 50, mode: 'burst', tone: 'ok', size: 3 },
   ],
   steps: [
     { title: 'One password in, one token out',
-      say: 'Logging in trades a password for a **signed token**. Here is every hop, and the one that is slow on purpose.',
+      estado: 'verificado', fuente: [scenario, api],
+      say: 'In this example, a **legacy** login service checks a password and issues a signed token. The timings and rate limit are illustrative.',
       do: [{ show: 'dust', dur: 1.2 }, { show: 'hero', with: true }] },
 
     { title: 'The request',
+      estado: 'verificado', fuente: [scenario, api],
       say: 'The app sends the email and password once, over **HTTPS**, to the login endpoint.',
       do: [{ hide: 'hero' }, { show: 'term' }, { set: 'term', typed: .5, dur: 2.4, ease: 'linear' }] },
 
     { title: 'Through the gateway',
+      estado: 'verificado', fuente: scenario,
       say: 'The **API gateway** receives it and routes it to the **auth service**. The packet passes through the gateway on its way.',
       do: [{ show: ['gw', 'auth', 'db'], stagger: .15 }, { show: ['tg', 'ga', 'ad'], stagger: .12 },
            { flow: 'tg', label: 'POST /login' }, { flow: 'ga', label: 'email + password' }] },
 
     { title: 'Inside the auth service',
+      estado: 'verificado', fuente: [scenario, storage, throttle],
       say: 'Zoom in: a **rate limit** first, then **bcrypt** compares the password to the stored hash, then the service **signs a token**.',
       do: [{ show: ['rl', 'bc', 'ts', 'i1', 'i2', 'inote'], dur: .1 }, { camera: 'auth', pad: 24 },
            { flow: 'i1', dur: .8 }, { flow: 'i2', dur: .8 }] },
 
     { title: 'Look up the hash',
-      say: 'The auth service never stores passwords, only **hashes**. It fetches the hash for this email from the users database.',
+      estado: 'verificado', fuente: [scenario, storage],
+      say: 'This service stores a **salted password hash**. It looks up that value for the email in the request.',
       do: [{ camera: 'canvas' }, { flow: 'ad', label: 'find ana@' }, { flow: 'ad', reverse: true, label: 'hash' }, { pulse: 'auth' }] },
 
     { title: 'Slow on purpose',
-      say: 'Almost all the time goes to **bcrypt**: about a quarter of a second. That cost is deliberate: an attacker guessing passwords pays it on every try.',
+      estado: 'inferido', fuente: [scenario, storage],
+      motivo: "250 of 257 illustrative milliseconds are budgeted for the password check. Real costs depend on hardware and settings.",
+      say: 'In our **simulated timings**, bcrypt takes about a quarter of a second. Its work factor makes each password check expensive.',
       do: [{ focus: ['lat', 'slow', 'auth'] }, { show: 'lat' }, { show: 'slow', fx: 'words' }, { set: 'slow', mark: 1, dur: .8 },
            { pulse: 'bc', tone: 'warn' }, { set: 'auth', tone: 'warn', with: true }] },
 
     { title: 'A signed token comes back',
+      estado: 'verificado', fuente: [scenario, api],
       say: 'The password matches, so the service signs a **token** with its private key. It travels back through the gateway to the app.',
       do: [{ unfocus: true }, { hide: ['lat', 'slow'], with: true }, { set: 'auth', tone: 'accent' },
            { flow: 'ga', reverse: true, label: 'JWT', tone: 'ok' }, { flow: 'tg', reverse: true, label: 'JWT', tone: 'ok' },
            { set: 'term', typed: 1, dur: 1.8, ease: 'linear' }] },
 
     { title: 'Every request after that',
-      say: 'From now on the app sends the token. The gateway checks its **signature** with the public key: no password and no database, about a millisecond.',
+      estado: 'verificado', fuente: [scenario, api],
+      say: 'The gateway verifies the **signature**, issuer, audience and time limits. It also checks permission for this request. Here, those checks can run locally.',
       do: [{ focus: ['term', 'tg', 'gw', 'ok', 'nfast'] }, { flow: 'tg', label: 'Bearer eyJ…', tone: 'ok' },
-           { show: 'ok' }, { set: 'gw', sub: 'signature ✓', tone: 'ok' }, { show: 'nfast' }] },
+           { show: 'ok' }, { set: 'gw', sub: 'authorized ✓', tone: 'ok' }, { show: 'nfast' }] },
 
     { title: 'In short',
-      say: 'Check the password once, slowly, then trust the signature.',
+      estado: 'verificado', fuente: [scenario, api],
+      say: 'Check the password at login. For each protected request, verify the token, its claims and the required permissions.',
       do: [{ unfocus: true }, { hide: ['term', 'tg', 'nfast', 'ok'] }, { camera: { x: 800, y: 560, zoom: 1.1 } },
            { show: 'end' }, { show: 'pop', with: true, dur: 1.4 }] },
   ],
