@@ -9,6 +9,9 @@ const NS = 'http://www.w3.org/2000/svg';
 const SANS = '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif';
 const MONO = 'ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace';
 const Q = new URLSearchParams(location.search);
+// Headless Chrome can lay out a narrow screenshot at its desktop minimum width, then crop it.
+const viewport = /^(\d{3,4})x(\d{3,4})$/.exec(Q.get('viewport') || '');
+const portrait = viewport ? +viewport[1] < +viewport[2] : matchMedia('(orientation: portrait)').matches;
 const REDUCE = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /* ---------- lint sink: `motion check` reads it through --dump-dom ---------- */
@@ -73,6 +76,8 @@ const isPlain = v => v == null || v === 'plain' || v === 'muted' || v === 'fg' |
 /* ---------- math ---------- */
 const EASE = {
   linear: p => p,
+  // Quintic smoothstep. Zero velocity and acceleration at both ends of a handoff.
+  smooth: p => p * p * p * (10 + p * (6 * p - 15)),
   inOut: p => p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2,
   out: p => 1 - Math.pow(1 - p, 3),
   in: p => p * p * p,
@@ -152,11 +157,11 @@ function wrap(str, maxw, size, weight, mono) {
 const widest = (lines, size, weight, mono) => Math.max(0, ...lines.map(l => textW(l, size, weight, mono)));
 
 /* ---------- elements ---------- */
-const LAYER = { zone: 0, frame: 0, particles: 0, arrow: 1, box: 2, circle: 2, code: 2, icon: 2, chart: 2, note: 3, text: 3, title: 3 };
+const LAYER = { zone: 0, frame: 0, particles: 0, arrow: 1, box: 2, circle: 2, gear: 2, code: 2, icon: 2, chart: 2, image: 2, note: 3, text: 3, title: 3 };
 // Arrows normally sit under boxes; zoomed-in arrows sit with the boxes, so they draw over the box they are inside.
 const layerOf = e => e.layer ?? (e.type === 'arrow' && e.minZoom ? 2 : LAYER[e.type]);
-const ENTRY = { box: 'pop', circle: 'pop', arrow: 'draw', text: 'up', note: 'up', zone: 'fade', code: 'fade', icon: 'pop',
-  title: 'words', frame: 'fade', chart: 'grow', particles: 'fade' };
+const ENTRY = { box: 'pop', circle: 'pop', gear: 'fade', arrow: 'draw', text: 'up', note: 'up', zone: 'fade', code: 'fade', icon: 'pop',
+  title: 'words', frame: 'fade', chart: 'grow', particles: 'fade', image: 'settle' };
 const KINETIC = new Set(['type', 'words', 'scramble']);
 const CONTAINERS = new Set(['zone', 'frame']);
 const KINDS = { chart: ['bar', 'line', 'spark'], frame: ['window', 'terminal', 'browser', 'phone'], particles: ['drift', 'rise', 'burst'] };
@@ -165,6 +170,10 @@ function norm(d) {
   const e = Object.assign({}, d), t = e.type;
   if (t === 'box') { e.w = e.w ?? 200; e.h = e.h ?? 90; e.shape = e.shape || 'rect'; e.size = e.size || 22; }
   if (t === 'circle') e.r = e.r ?? 44;
+  if (t === 'gear') {
+    e.teeth ??= 18; e.module ??= 8; e.phase ??= 0; e.angle ??= 0; e.direction ??= 0;
+    e.w = e.h = (e.teeth + 2) * e.module;
+  }
   if (t === 'zone') { e.w = e.w ?? 600; e.h = e.h ?? 400; }
   if (t === 'code') {
     e.lines = e.lines || []; e.size = e.size || 17; e.lh = e.size * 1.65; e.head = e.title ? 34 : 0;
@@ -181,6 +190,7 @@ function norm(d) {
     e.lines = e.lines || []; e.size = e.size || 16; e.mono = e.mono ?? (e.kind === 'terminal' || e.kind === 'window');
   }
   if (t === 'chart') { e.kind = e.kind || 'bar'; e.w = e.w ?? 440; e.h = e.h ?? 260; e.data = e.data || []; e.labels = e.labels || []; }
+  if (t === 'image') { e.w = e.w ?? 480; e.h = e.h ?? 300; e.radius = e.radius ?? 12; e.fit = e.fit || 'contain'; }
   if (t === 'particles') { e.w = e.w ?? 600; e.h = e.h ?? 400; e.n = e.n || 40; e.mode = e.mode || 'drift'; e.size = e.size || 2.5; e.speed = e.speed ?? 1; }
   e.tone = e.tone || (t === 'text' || t === 'icon' ? 'fg' : t === 'zone' ? 'muted' : t === 'title' || t === 'chart' || t === 'particles' ? 'accent' : 'plain');
   return e;
@@ -261,8 +271,13 @@ function bbox(e, s, S) {
     const x0 = e.align === 'start' ? s.x : e.align === 'end' ? s.x - s.w : s.x - s.w / 2;
     return [x0, y - s.h / 2, x0 + s.w, y + s.h / 2];
   }
-  return [s.x - s.w / 2, y - s.h / 2, s.x + s.w / 2, y + s.h / 2];
+  return [s.x - s.w / 2, y - s.h / 2, s.x + s.w / 2, y + (e.type === 'image' ? capBottom(e, s) : s.h / 2)];
 }
+// An image caption wraps to the image width under it: first baseline at h/2 + CAP.gap, CAP.lh between lines.
+const CAP = { gap: 22, size: 15, lh: 19 };
+const capLines = (e, s) => (s.label == null || s.label === '' ? [] : wrap(String(s.label), s.w, CAP.size, 500));
+// How far below the image's center the picture plus its caption reach.
+const capBottom = (e, s) => { const n = capLines(e, s).length; return n ? s.h / 2 + CAP.gap + (n - 1) * CAP.lh + 12 : s.h / 2; };
 function endPt(ref, S) {
   if (Array.isArray(ref)) return { x: ref[0], y: ref[1] };
   const s = S[ref];
@@ -271,7 +286,12 @@ function endPt(ref, S) {
 
 /* ---------- flow packets: their route, and hand-offs through components ---------- */
 const FLOW_TAIL = .45;  // seconds a landing ripple and glow last after a flow ends
-const center = (e, s, S) => { const r = bbox(e, s, S); return { x: (r[0] + r[2]) / 2, y: (r[1] + r[3]) / 2 }; };
+// Packets aim at the middle of a component; for an image that is the picture, not picture plus caption.
+const center = (e, s, S) => {
+  if (e.type === 'image') return { x: s.x, y: s.y + (s.oy || 0) };
+  const r = bbox(e, s, S);
+  return { x: (r[0] + r[2]) / 2, y: (r[1] + r[3]) / 2 };
+};
 const lerpPt = (a, b, k) => ({ x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k) });
 // [where the packet starts, where it lands]: element ids, or arrays for free points.
 function flowEnds(f, by) {
@@ -292,7 +312,7 @@ function flowRoute(f, S, by) {
       const cc = { x: 2 * c.x - (a.x + b.x) / 2, y: 2 * c.y - (a.y + b.y) / 2 };  // the curve passes through the center
       segs.push({ w: .5, node: start, from: a, at: k => bez({ p0: a, c: cc, p2: b }, k) });
     }
-    segs.push({ w: 1, at: k => bez(G, k), end: G.p2 });
+    segs.push({ w: 1, at: k => bez(G, k), end: G.p2, edge: E[i] });
   }
   return segs;
 }
@@ -303,7 +323,7 @@ function routeAt(segs, u) {
     const sg = segs[i];
     if (x <= sg.w + 1e-9 || i === segs.length - 1) {
       const k = clamp01(x / sg.w), pt = sg.at(k);
-      return sg.node ? { x: pt.x, y: pt.y, node: sg.node, from: sg.from, k, inside: Math.min(1, k * 4, (1 - k) * 4) } : { x: pt.x, y: pt.y, inside: 0 };
+      return sg.node ? { x: pt.x, y: pt.y, node: sg.node, from: sg.from, k, inside: Math.min(1, k * 4, (1 - k) * 4) } : { x: pt.x, y: pt.y, edge: sg.edge, inside: 0 };
     }
     x -= sg.w;
   }
@@ -330,7 +350,8 @@ function anchor(ref, S, by, off) {
   const s = S[ref], e = by[ref];
   if (!s || !e) return null;
   if (off) return { x: s.x + off[0], y: s.y + (s.oy || 0) + off[1], k: 'pt' };
-  if (e.type === 'text' || e.type === 'title') {
+  // Text, and an image with its caption, are anchored by their full box, so an arrow from below ends under the caption.
+  if (e.type === 'text' || e.type === 'title' || e.type === 'image') {
     const r = bbox(e, s, S);
     return { x: (r[0] + r[2]) / 2, y: (r[1] + r[3]) / 2, w: r[2] - r[0], h: r[3] - r[1], k: 'rect' };
   }
@@ -373,9 +394,18 @@ const DISCP = ['label', 'sub', 'text', 'icon', 'name'];
 const BACKDROPS = ['dots', 'grid', 'glow', 'none'];
 const DUR = { show: .6, hide: .45, set: .7, move: .8, highlight: .4, unhighlight: .35, focus: .5, unfocus: .5, flow: 1.2, pulse: .9, camera: 1.2, swap: .9, line: .35 };
 
+const GRAPHICS = ['basico', 'medio', 'rico', 'extra-rico'];
+const graphicIndex = v => GRAPHICS.indexOf(String(v).trim().toLowerCase().replace('á', 'a').replace(' ', '-'));
+
 function compile(spec) {
   const issues = [];
   const say = (lvl, step, msg) => issues.push({ lvl, step, msg });
+  const evidence = MotionEvidence.prepare(spec, say);
+  const choice = graphicIndex(spec.grafica ?? 'extra-rico'), override = Q.get('grafica');
+  if (choice < 0 || (override != null && graphicIndex(override) < 0)) say('error', 0, 'grafica must be básico, medio, rico or extra rico');
+  const graphics = Math.max(0, override == null ? choice : graphicIndex(override));
+  const modern = spec.grafica != null || override != null;
+  const travel = modern ? 'smooth' : 'inOut';
   const [W, H] = spec.size || [1600, 900];
   const els = [], by = {};
   for (const d of spec.elements || []) {
@@ -384,6 +414,11 @@ function compile(spec) {
     if (!(d.type in LAYER)) { say('error', 0, `'${d.id}': unknown type '${d.type}'.${near(d.type, Object.keys(LAYER)) || ` Use ${Object.keys(LAYER).join(', ')}.`}`); continue; }
     if (d.id === 'all' || d.id === 'canvas') { say('error', 0, `'${d.id}' is a reserved id`); continue; }
     const e = norm(d);
+    if (e.type === 'gear' && (!Number.isInteger(e.teeth) || e.teeth < 18 || e.teeth > 180 ||
+        ![e.module, e.phase, e.angle, e.w].every(Number.isFinite) || e.module <= 0 || ![-1, 0, 1].includes(e.direction))) {
+      say('error', 0, 'gear ' + e.id + ' needs 18–180 whole teeth, positive module, finite phase and angle, and direction -1, 0 or 1');
+      continue;
+    }
     els.push(e);
     by[e.id] = e;
   }
@@ -397,6 +432,11 @@ function compile(spec) {
       say('warn', 0, `'${e.id}': '${e.icon}' is not a known icon, so it is drawn as text`);
     }
     if (e.type === 'chart' && !e.data.length) say('error', 0, `chart '${e.id}' has no data`);
+    if (e.type === 'image') {
+      if (!e.src) say('error', 0, `image '${e.id}' has no src`);
+      else if (!imageSrc(e.src)) say('error', 0, `image '${e.id}': '${e.src}' was not embedded. motion build only sees a plain quoted path in the image object (src: 'shot.png'), not a template literal or a computed path; the file goes next to the scene`);
+      if (!['contain', 'cover'].includes(e.fit)) say('warn', 0, `image '${e.id}': unknown fit '${e.fit}' (use contain, cover)`);
+    }
     const kinds = KINDS[e.type], kind = e.type === 'particles' ? e.mode : e.kind;
     if (kinds && !kinds.includes(kind)) say('warn', 0, `${e.type} '${e.id}': unknown ${e.type === 'particles' ? 'mode' : 'kind'} '${kind}' (use ${kinds.join(', ')})`);
   }
@@ -408,7 +448,7 @@ function compile(spec) {
       x: e.x || 0, y: e.y || 0, w: e.w || 0, h: e.h || 0, r: e.r || 0, op: e.on ? 1 : 0, alpha: e.alpha ?? 1,
       hl: 0, dim: 0, oy: 0, cur: e.cur || 0, value: e.value, tone: e.tone, hlTone: 'accent',
       label: e.label, sub: e.sub, text: e.text, icon: e.icon, name: e.name, fx: e.fx || ENTRY[e.type],
-      mark: e.mark || 0, typed: e.typed ?? 1, data: e.data && e.data.slice(),
+      angle: e.angle ?? 0, mark: e.mark || 0, typed: e.typed ?? 1, data: e.data && e.data.slice(),
     };
     if (e.type === 'text' || e.type === 'note' || e.type === 'title') Object.assign(init[e.id], measure(e, init[e.id]));
     if (e.type === 'chart') e.top = Math.max(1e-9, ...e.data);
@@ -419,8 +459,8 @@ function compile(spec) {
   const tweens = [], fx = [], steps = [];
   const sets = voiceSets(), voice = sets && Object.fromEntries(Object.keys(sets).map(n => [n, []]));
   let si = 0;
-  const tw = (id, p, b, t0, t1, k = 'num', e = 'inOut', amp) => {
-    if (!EASE[e]) { say('warn', si + 1, `unknown ease '${e}'.${near(e, Object.keys(EASE)) || ` Use ${Object.keys(EASE).join(', ')}.`}`); e = 'inOut'; }
+  const tw = (id, p, b, t0, t1, k = 'num', e = travel, amp) => {
+    if (!Object.hasOwn(EASE, e)) { say('warn', si + 1, `unknown ease '${e}'.${near(e, Object.keys(EASE)) || ` Use ${Object.keys(EASE).join(', ')}.`}`); e = 'inOut'; }
     tweens.push({ id, p, a: cur[id][p] ?? b, b, t0, t1, k, e, amp });
     cur[id][p] = b;
   };
@@ -444,10 +484,15 @@ function compile(spec) {
       const L = ids(a.show), st = a.stagger ?? (L.length > 1 ? .08 : 0);
       let span = 0;
       L.forEach((id, i) => {
-        const t = s + i * st, f = a.fx || by[id].fx || ENTRY[by[id].type], d = a.dur ?? entryDur(f, shown(by[id], cur[id]));
-        tw(id, 'fx', f, t, t, 'disc');
+        // Make a cascade accelerate gently without changing the last arrival or an explicit stagger.
+        const delay = modern && graphics >= 2 && a.stagger == null && L.length > 2
+          ? st * (L.length - 1) * (1 - .84 ** i) / (1 - .84 ** (L.length - 1)) : i * st;
+        const t = s + delay, f = a.fx || by[id].fx || ENTRY[by[id].type], d = a.dur ?? entryDur(f, shown(by[id], cur[id]));
+        const effect = graphics === 0 && f !== 'draw' && f !== 'grow' ? 'fade'
+          : graphics === 1 && ['bounce', 'pop', 'zoom', 'scramble'].includes(f) ? 'settle' : f;
+        tw(id, 'fx', effect, t, t, 'disc');
         tw(id, 'op', 1, t, t + d, 'num', 'linear');
-        span = Math.max(span, i * st + d);
+        span = Math.max(span, delay + d);
       });
       return span;
     },
@@ -455,7 +500,7 @@ function compile(spec) {
       const L = ids(a.hide), st = a.stagger ?? 0, d = a.dur ?? DUR.hide;
       L.forEach((id, i) => {
         const t = s + i * st;
-        tw(id, 'fx', a.fx || 'fade', t, t, 'disc');
+        tw(id, 'fx', graphics ? a.fx || 'fade' : 'fade', t, t, 'disc');
         tw(id, 'op', 0, t, t + d, 'num', 'linear');
       });
       return L.length ? (L.length - 1) * st + d : 0;
@@ -465,12 +510,17 @@ function compile(spec) {
       for (const id of ids(a.set)) {
         for (const p of Object.keys(a)) {
           if (p === 'set' || TIMING.has(p)) continue;
-          if (p === 'data' && by[id].type === 'chart') {
+          if (p === 'angle' && by[id].type === 'gear') {
+            if (!Number.isFinite(a.angle)) say('error', si + 1, 'set a finite gear angle in degrees');
+            else tw(id, p, a.angle, s, s + d, 'num', a.ease || travel);
+          } else if (by[id].type === 'gear' && ['w', 'h', 'r'].includes(p)) {
+            say('error', si + 1, 'gear size comes from teeth and module. Use the camera to zoom');
+          } else if (p === 'data' && by[id].type === 'chart') {
             const v = list(a.data);
             if (v.length !== by[id].data.length) { say('error', si + 1, `set: chart '${id}' has ${by[id].data.length} values, data has ${v.length}`); continue; }
-            tw(id, 'data', v.slice(), s, s + d, 'arr', a.ease || 'inOut');
+            tw(id, 'data', v.slice(), s, s + d, 'arr', a.ease || travel);
             by[id].top = Math.max(by[id].top, ...v);
-          } else if (NUMP.includes(p)) { tw(id, p, a[p], s, s + d, 'num', a.ease || 'inOut'); if (p === 'value') remeasure(id, s, d); }
+          } else if (NUMP.includes(p)) { tw(id, p, a[p], s, s + d, 'num', a.ease || travel); if (p === 'value') remeasure(id, s, d); }
           else if (p === 'tone') tw(id, 'tone', a[p], s, s + d, 'col');
           else if (DISCP.includes(p)) {
             if (p === 'name' && by[id].type === 'icon' && !MOTION_ICONS[a[p]]) say('error', si + 1, `set: icon '${id}': unknown name '${a[p]}'`);
@@ -494,8 +544,8 @@ function compile(spec) {
         if (o.to != null && known(o.to)) { x = cur[o.to].x; y = cur[o.to].y; }
         x += o.dx || 0;
         y += o.dy || 0;
-        if (x !== c.x) tw(id, 'x', x, s, s + d, 'num', a.ease || 'inOut');
-        if (y !== c.y) tw(id, 'y', y, s, s + d, 'num', a.ease || 'inOut');
+        if (x !== c.x) tw(id, 'x', x, s, s + d, 'num', a.ease || travel);
+        if (y !== c.y) tw(id, 'y', y, s, s + d, 'num', a.ease || travel);
       }
       return d;
     },
@@ -547,14 +597,24 @@ function compile(spec) {
       let r;
       if (v === 'canvas') r = { x: 0, y: 0, w: W, h: H };
       else if (v && typeof v === 'object' && !Array.isArray(v)) {
-        const z = v.zoom || 1;
+        const z = v.zoom ?? 1;
+        if (![z, v.x ?? 0, v.y ?? 0].every(Number.isFinite) || z <= 0) { say('error', si + 1, 'camera needs finite x, y and positive zoom'); return 0; }
         r = { x: (v.x ?? W / 2) - W / z / 2, y: (v.y ?? H / 2) - H / z / 2, w: W / z, h: H / z };
       } else {
         const L = v === 'all' ? els.filter(e => cur[e.id].op > .5 && !e.minZoom).map(e => e.id) : ids(v);
         if (!L.length) return 0;
         r = fit(union(L.map(bb)), a.pad ?? 60, W, H);
       }
-      for (const p of ['x', 'y', 'w', 'h']) tw('$cam', p, r[p], s, s + d, 'num', a.ease || 'inOut');
+      // If the next shot interrupts a pan, start at the frame the viewer actually saw.
+      if (s < cameraEnd) {
+        const past = tweens.filter(w => w.id === '$cam');
+        if (past.some(w => w.t0 > s)) say('error', si + 1, 'list camera moves in chronological order');
+        cur.$cam = stateAt({ init: { $cam: init.$cam }, tweens: past }, s).$cam;
+      }
+      cameraEnd = s + d;
+      const zoom = Math.log(r.w / cur.$cam.w);
+      const kind = modern && !a.ease && Math.abs(zoom) > 1e-6 ? 'camera' : 'num';
+      for (const p of ['x', 'y', 'w', 'h']) tw('$cam', p, r[p], s, s + d, kind, a.ease || travel, zoom);
       return d;
     },
     swap(a, s) {
@@ -576,10 +636,11 @@ function compile(spec) {
     wait(a) { return +a.wait || 0; },
   };
 
-  let T = 0;
+  let T = 0, cameraEnd = 0;
   (spec.steps || []).forEach((st, k) => {
     si = k;
     const t0 = T;
+    const seen = new Set([...evidence.attached.keys()].filter(id => cur[id]?.op > 0));
     let gS = T, gE = T, end = T;
     for (const a of list(st.do)) {
       const vs = VERBS.filter(v => v in a);
@@ -590,6 +651,7 @@ function compile(spec) {
       }
       const s = a.at != null ? t0 + a.at : a.with ? gS : gE;
       const span = EMIT[vs[0]](a, s);
+      for (const id of list(a.show)) if (evidence.attached.has(id)) seen.add(id);
       if (a.with || a.at != null) { gS = s; gE = Math.max(gE, s + span); } else { gS = s; gE = s + span; }
       end = Math.max(end, s + span);
     }
@@ -609,7 +671,10 @@ function compile(spec) {
     // Narrated steps move on when the voice ends; the reading-time guess is only for silent ones.
     const read = dur ? 0 : Math.min(9, Math.max(1.2, words / 3.2 + .8 - (end - t0) * .6));
     const hold = Math.max(.3, spoken, st.hold ?? read);
-    steps.push({ title: st.title || `Step ${k + 1}`, say: st.say || '', t0, rest: end, t1: end + hold });
+    // Include even things visible only during a transition in the exported ledger.
+    const claims = evidence.spoken[k].concat(...[...seen].map(id => evidence.attached.get(id)));
+    if (evidence.level != null && !claims.length && evidence.attached.size && !st.say) say('error', k + 1, 'add datos to this step or an element it shows');
+    steps.push({ claims, title: st.title || `Step ${k + 1}`, say: st.say || '', t0, rest: end, t1: end + hold });
     T = end + hold;
   });
   if (!steps.length) say('error', 0, 'scene has no steps');
@@ -618,8 +683,11 @@ function compile(spec) {
     if (!voice[n].some(Boolean)) delete voice[n];
   }
   linkFlows(fx, by);
-  return { W, H, els, by, init, tweens, fx, steps, total: T, issues, title: spec.title || 'Explainer',
-    voice: voice && Object.keys(voice).length ? voice : null, backdrop: spec.backdrop || 'dots' };
+  const es = /^es(?:-|$)/i.test(spec.lang || '');
+  return { W, H, els, by, init, tweens, fx, steps, evidence, es, total: T, issues, title: spec.title || 'Explainer',
+    voice: voice && Object.keys(voice).length ? voice : null, graphics,
+    backdrop: graphics === 0 ? 'none' : graphics === 1 && spec.backdrop === 'glow' ? 'dots'
+      : spec.backdrop || (modern && graphics === 3 ? 'glow' : 'dots') };
 }
 
 // Kinetic text takes as long as its length needs; everything else uses the show default.
@@ -632,6 +700,9 @@ function entryDur(fx, str) {
 
 // Kokoro ids read as names in the picker: ef_dora -> Dora, af_heart -> Heart.
 const voiceName = n => n.replace(/^[a-z][fm]_/, '').replace(/^./, c => c.toUpperCase());
+
+// `motion build` embeds local image files as Motion.assets = { 'shot.png': 'data:image/png;base64,...' }.
+const imageSrc = src => String(src).startsWith('data:image/') ? src : (window.Motion && window.Motion.assets || {})[src] || null;
 
 // `motion voice` embeds Motion.voice = { voiceName: [one clip per step] }; a bare array is one unnamed voice.
 function voiceSets() {
@@ -653,7 +724,9 @@ function stateAt(C, t) {
     if (t >= w.t1) { s[w.p] = w.b; continue; }
     const p = (t - w.t0) / (w.t1 - w.t0);
     if (w.k === 'num') s[w.p] = lerp(w.a, w.b, EASE[w.e](p));
-    else if (w.k === 'col') s[w.p] = [w.a, w.b, EASE.inOut(p)];
+    // Interpolate scale geometrically. One ratio for all four coordinates keeps a fixed focal point fixed.
+    else if (w.k === 'camera') s[w.p] = lerp(w.a, w.b, Math.expm1(w.amp * EASE[w.e](p)) / Math.expm1(w.amp));
+    else if (w.k === 'col') s[w.p] = [w.a, w.b, EASE[w.e](p)];
     else if (w.k === 'arc') s[w.p] = w.amp * Math.sin(Math.PI * EASE.inOut(p));
     else if (w.k === 'arr') s[w.p] = w.b.map((v, i) => lerp((w.a || [])[i] ?? 0, v, EASE[w.e](p)));
     else s[w.p] = p < .5 ? w.a : w.b;
@@ -709,6 +782,18 @@ const hidden = (a, o) => `arrow '${a.id}' is drawn under '${o.id}', which hides 
 function lintScene(boxes, arrows, S, by, warn, above) {
   for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
     const A = boxes[i], B = boxes[j];
+    if (A.e.type === 'gear' && B.e.type === 'gear') {
+      const a = A.e, b = B.e, u = S[a.id], v = S[b.id];
+      const dx = v.x - u.x, dy = v.y - u.y, dist = Math.hypot(dx, dy);
+      const pitch = (a.teeth * a.module + b.teeth * b.module) / 2;
+      if (dist >= pitch + a.module + b.module) continue;
+      const axis = Math.atan2(dy, dx) * 360 / TAU;
+      const phase = (axis - u.angle - a.phase) * a.teeth + (axis + 180 - v.angle - b.phase) * b.teeth;
+      if (a.module !== b.module || Math.abs(dist - pitch) > .01 || Math.abs(Math.cos(phase * Math.PI / 360)) > .001) {
+        warn('gears ' + a.id + ' and ' + b.id + ' touch. Match their module, pitch distance and tooth-to-gap phase');
+      }
+      continue;
+    }
     if (!hits(A.r, B.r) || inside(A.r, B.r) || inside(B.r, A.r)) continue;
     const za = CONTAINERS.has(A.e.type), zb = CONTAINERS.has(B.e.type), Z = za ? A : B;
     warn(za || zb ? `'${(za ? B : A).e.id}' straddles the edge of ${Z.e.type} '${Z.e.id}'` : `'${A.e.id}' overlaps '${B.e.id}'`);
@@ -751,6 +836,8 @@ function fitText(e, s, warn) {
     const room = s.w - 36, wide = e.lines.find(l => textW(String(l), e.size, 400, e.mono) > room);
     if (wide != null) warn(`a line in frame '${e.id}' is wider than the frame: "${String(wide).slice(0, 40)}"`);
     if (frameTop(e) + e.lines.length * e.size * 1.6 + 16 > s.h) warn(`frame '${e.id}' needs h >= ${Math.ceil(frameTop(e) + e.lines.length * e.size * 1.6 + 24)}`);
+  } else if (e.type === 'image') {
+    if (widest(capLines(e, s), CAP.size, 500) > s.w + 4) warn(`a word in the caption of image '${e.id}' is wider than the image`);
   } else if (e.type === 'note') {
     const L = wrap(shown(e, s) || '', s.w - 36, e.size, 400);
     if (widest(L, e.size, 400) > s.w - 30) warn(`a word in note '${e.id}' is wider than the note`);
@@ -835,6 +922,89 @@ function markRect(rect, s, e, L, lh, th, yTop) {
   rect.setAttribute('fill', css(rgb(th, e.markTone || 'warn'), .3));
 }
 
+// A 20° involute sampled along each flank. The joins below the base circle
+// are radial approximations. The geometry is drawn once, only the rotor moves.
+function gearProfile(z, m) {
+  const pitch = m * z / 2, tip = pitch + m, root = pitch - 1.25 * m;
+  const phi = Math.PI / 9, base = pitch * Math.cos(phi);
+  const flank = r => {
+    const a = Math.acos(Math.min(1, base / r));
+    return Math.PI / (2 * z) + Math.tan(phi) - phi - (Math.tan(a) - a);
+  };
+  // Rounded flank vertices must not cross at the contact point in the phone layout.
+  const polar = (r, a) => (r * Math.cos(a)).toFixed(6) + ' ' + (r * Math.sin(a)).toFixed(6);
+  const out = [], start = Math.max(base, root);
+  for (let i = 0; i < z; i++) {
+    const a = TAU * i / z;
+    out.push((i ? 'L' : 'M') + polar(root, a - flank(start)));
+    for (let j = 0; j <= 8; j++) {
+      const r = lerp(start, tip, j / 8);
+      out.push('L' + polar(r, a - flank(r)));
+    }
+    out.push('A' + tip + ' ' + tip + ' 0 0 1 ' + polar(tip, a + flank(tip)));
+    for (let j = 7; j >= 0; j--) {
+      const r = lerp(start, tip, j / 8);
+      out.push('L' + polar(r, a + flank(r)));
+    }
+    out.push('L' + polar(root, a + flank(start)));
+    out.push('A' + root + ' ' + root + ' 0 0 1 ' + polar(root, a + TAU / z - flank(start)));
+  }
+  return out.join('') + 'Z';
+}
+
+function makeGear(e, n, th, detail) {
+  const r = e.teeth * e.module / 2, ring = r - 1.65 * e.module, dark = th.bg;
+  const line = (d, attrs, g) => mk('path', { d, fill: 'none', stroke: 'currentColor', ...attrs }, g);
+  const circle = (radius, attrs, parent) => mk('circle', { r: radius, ...attrs }, parent);
+  const width = Math.max(1.4, e.module * .18);
+  const rotor = n.rotor = mk('g', {}, n.g);
+  const d = gearProfile(e.teeth, e.module);
+  // Keep outlines and pitch marks inside the tooth profile, even at high zoom.
+  const clip = 'gear' + ++uidSeq;
+  mk('path', { d }, mk('clipPath', { id: clip }, rotor));
+  const teeth = mk('g', { transform: 'rotate(' + e.phase + ')', 'clip-path': 'url(#' + clip + ')' }, rotor);
+  n.body = line(d, { fill: 'currentColor', 'fill-opacity': detail ? .96 : .13, 'stroke-width': 2 * width, 'stroke-linejoin': 'round' }, teeth);
+  if (detail >= 2) {
+    circle(r, { fill: dark, 'fill-opacity': .24, stroke: dark, 'stroke-width': 1, 'stroke-opacity': .25 }, teeth);
+    circle(r, { fill: 'none', stroke: dark, 'stroke-opacity': .75, pathLength: e.teeth, 'stroke-dasharray': '.05 .95', 'stroke-width': e.module * .95 }, teeth);
+  }
+  circle(ring, { fill: dark, stroke: 'currentColor', 'stroke-width': width }, rotor);
+  if (detail) {
+    const spokes = e.teeth > 30 ? 6 : 3;
+    for (let i = 0; i < spokes; i++) {
+      const g = mk('g', { transform: 'rotate(' + (360 * i / spokes) + ')' }, rotor);
+      const w = ring * .089;
+      line('M' + -w + ' 0 L' + (-w * .68) + ' ' + -ring + ' H' + (w * .68) + ' L' + w + ' 0Z',
+        { fill: 'currentColor', 'stroke-width': width, 'fill-opacity': detail === 1 ? .16 : .54 }, g);
+      if (detail === 3) {
+        line('M0 ' + (-ring * .38) + 'V' + (-ring * .91),
+          { 'stroke-width': w * .45, 'stroke-linecap': 'round', stroke: dark, opacity: .55 }, g);
+        circle(ring * .026, { cy: -ring * .84, fill: dark, stroke: 'currentColor', 'stroke-width': width }, g);
+      }
+    }
+  }
+  if (detail === 3) {
+    for (const scale of [.95, .92, .34]) {
+      circle(ring * scale, { fill: 'none', stroke: 'currentColor', opacity: .58, 'stroke-width': width * .7 }, rotor);
+    }
+    circle(ring * .77, { fill: 'none', stroke: 'currentColor', opacity: .52, 'stroke-width': width * 1.4,
+      pathLength: e.teeth, 'stroke-dasharray': '.18 .82' }, rotor);
+  }
+  circle(ring * .28, { fill: dark, stroke: 'currentColor', 'stroke-width': width * (detail ? 4 : 1) }, rotor);
+  circle(ring * .12, { fill: 'currentColor', 'fill-opacity': .25, stroke: 'currentColor', 'stroke-width': width }, rotor);
+  // One highly visible witness mark makes full turns countable at every setting.
+  const dot = Math.max(4, Math.min(13, ring * .09));
+  circle(dot, { cy: -ring * .69, fill: th.fg, stroke: dark, 'stroke-width': width * 2 }, rotor);
+  if (e.direction) {
+    const rad = ring * .51, arrow = mk('g', { transform: 'scale(' + e.direction + ' 1)' }, n.g);
+    const sw = Math.max(3, rad * .053);
+    line('M' + -rad + ' 0 A' + rad + ' ' + rad + ' 0 1 1 0 ' + rad, {
+      stroke: th.fg, 'stroke-width': sw, 'stroke-linecap': 'round' }, arrow);
+    line('M' + (sw * 2) + ' ' + (rad - sw * 2) + ' L0 ' + rad + ' l' + (sw * 2) + ' ' + (sw * 2),
+      { stroke: th.fg, 'stroke-width': sw, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, arrow);
+  }
+}
+
 class Stage {
   constructor(svg, C, theme) {
     this.svg = svg; this.C = C; this.th = theme; this.uid = ++uidSeq;
@@ -857,7 +1027,7 @@ class Stage {
     const fdm = mk('feMerge', {}, fd);
     mk('feMergeNode', { in: 'b' }, fdm);
     mk('feMergeNode', { in: 'SourceGraphic' }, fdm);
-    this.glowDot = `url(#glowd${uid})`;
+    this.glowDot = C.graphics >= 2 ? `url(#glowd${uid})` : 'none';
     const bd = C.backdrop, big = { x: -2 * W, y: -2 * H, width: 5 * W, height: 5 * H };
     if (bd === 'glow') {
       const rg = mk('radialGradient', { id: `bg${uid}`, cx: W / 2, cy: H / 2, r: Math.max(W, H) * .7, gradientUnits: 'userSpaceOnUse' }, defs);
@@ -876,14 +1046,22 @@ class Stage {
     }
     this.layers = [0, 1, 2, 3].map(() => mk('g', {}, svg));
     this.gfx = mk('g', { 'pointer-events': 'none' }, svg);
-    this.glow = `url(#glow${uid})`;
+    this.glow = C.graphics >= 2 ? `url(#glow${uid})` : 'none';
     this.nodes = {};
-    for (const e of C.els) this.nodes[e.id] = this.make(e, mk('g', { 'data-id': e.id, display: 'none' }, this.layers[layerOf(e)]));
+    this.restFrame = null;
+    for (const e of C.els) {
+      const n = this.nodes[e.id] = this.make(e, mk('g', { 'data-id': e.id, display: 'none' }, this.layers[layerOf(e)]));
+      if (C.evidence.attached.get(e.id)?.some(r => r.state === 2)) {
+        n.warning = mk('rect', { 'data-unverified': e.id, fill: 'none', rx: 9, stroke: th.tones.warn, display: 'none',
+          'stroke-width': 2.5, 'stroke-dasharray': '6 5', 'pointer-events': 'none', 'vector-effect': 'non-scaling-stroke' }, svg);
+      }
+    }
   }
   make(e, g) {
     const th = this.th, n = { g };
     const text = (attrs) => mk('text', Object.assign({ 'text-anchor': 'middle', 'dominant-baseline': 'central', fill: th.fg, 'font-family': SANS }, attrs), g);
-    if (e.type === 'box' || e.type === 'circle') {
+    if (e.type === 'gear') makeGear(e, n, th, this.C.graphics);
+    else if (e.type === 'box' || e.type === 'circle') {
       n.hl = mk(e.type === 'circle' ? 'circle' : 'path', { fill: 'none', 'stroke-width': 3, filter: this.glow }, g);
       n.body = mk(e.type === 'circle' ? 'circle' : 'path', { 'stroke-width': 1.6 }, g);
       n.icon = text({ 'font-size': 30 });
@@ -901,6 +1079,14 @@ class Stage {
       n.kick = text({ 'text-anchor': e.align, 'font-weight': 700, 'letter-spacing': '.18em' });
       n.lab = text({ 'text-anchor': e.align, 'font-size': e.size, 'font-weight': e.weight, 'letter-spacing': '-.02em' });
       n.bar = mk('rect', { rx: 3 }, g);
+    } else if (e.type === 'image') {
+      const clip = mk('clipPath', { id: `clip${this.uid}-${e.id}` }, this.svg.querySelector('defs'));
+      n.clip = mk('path', {}, clip);
+      n.hl = mk('path', { fill: 'none', 'stroke-width': 3, filter: this.glow }, g);
+      n.mat = mk('path', {}, g);  // a panel behind the picture, so letterboxed screenshots sit on a mat, not the backdrop
+      n.img = mk('image', { href: imageSrc(e.src) || '', preserveAspectRatio: e.fit === 'cover' ? 'xMidYMid slice' : 'xMidYMid meet', 'clip-path': `url(#clip${this.uid}-${e.id})` }, g);
+      n.body = mk('path', { fill: 'none' }, g);
+      n.lab = text({ 'font-size': CAP.size, 'font-weight': 500 });
     } else if (e.type === 'icon') {
       n.hl = mk('circle', { r: e.size * .72, fill: 'none', 'stroke-width': 3, filter: this.glow }, g);
       n.iconp = mk('path', Object.assign({ transform: `translate(${-e.size / 2},${-e.size / 2}) scale(${e.size / 24})` }, ICONSTYLE), g);
@@ -924,7 +1110,7 @@ class Stage {
       n.xl = e.data.map(() => text({ 'font-size': 13, fill: th.dim }));
     } else if (e.type === 'particles') {
       const rnd = seeded(e.id);
-      n.pts = Array.from({ length: e.n }, () => ({ x: (rnd() - .5) * e.w, y: (rnd() - .5) * e.h, ph: rnd() * 6.283,
+      n.pts = Array.from({ length: REDUCE || this.C.graphics < 2 ? 0 : Math.ceil(e.n * (this.C.graphics === 2 ? .5 : 1)) }, () => ({ x: (rnd() - .5) * e.w, y: (rnd() - .5) * e.h, ph: rnd() * 6.283,
         sp: .5 + rnd(), sz: .5 + rnd(), a: rnd() * 6.283, el: mk('circle', {}, g) }));
     } else if (e.type === 'note') {
       n.body = mk('path', { 'stroke-width': 1.2 }, g);
@@ -965,17 +1151,32 @@ class Stage {
     return a;
   }
   paint(t, cam) {
+    // Scrubs, manual camera changes and animated holds must always repaint.
+    const last = this.restFrame;
+    if (last && !cam && t >= last.from && t < last.to) return last.S;
+    this.restFrame = null;
     const C = this.C, S = stateAt(C, t), c = cam || S.$cam, z = C.W / c.w;
+    let idle = !cam;
     this.svg.setAttribute('viewBox', `${c.x} ${c.y} ${c.w} ${c.h}`);
     for (const e of C.els) {
       const n = this.nodes[e.id], s = S[e.id], a = this.alpha(e, s, z);
+      if (n.warning) {
+        n.warning.setAttribute('display', a < .004 ? 'none' : 'inline');
+        const [x, y, right, bottom] = bbox(e, s, S);
+        for (const [key, val] of Object.entries({ x: x - 8, y: y - 8, width: right - x + 16, height: bottom - y + 16 })) n.warning.setAttribute(key, val);
+      }
       if (a < .004) { if (n.vis !== false) { n.g.setAttribute('display', 'none'); n.vis = false; } continue; }
+      if ((e.type === 'particles' && n.pts.length && e.mode !== 'burst') || (e.type === 'frame' && e.kind === 'terminal')) idle = false;
       if (n.vis !== true) { n.g.removeAttribute('display'); n.vis = true; }
       n.g.setAttribute('opacity', a.toFixed(3));
       if (e.type === 'arrow') this.arrow(e, n, s, S);
       else this.shape(e, n, s, z, t);
     }
     this.effects(t, S);
+    if (idle) {
+      const step = C.steps.find(s => t >= s.rest + FLOW_TAIL && t < s.t1);
+      if (step) this.restFrame = { from: step.rest + FLOW_TAIL, to: step.t1, S };
+    }
     return S;
   }
   shape(e, n, s, z, t) {
@@ -984,13 +1185,17 @@ class Stage {
     if (s.fx === 'pop') sc = .55 + .45 * EASE.back(o);
     else if (s.fx === 'bounce') { const k = EASE.bounce(o), q = Math.sin(o * Math.PI); sx = k * (1 + .16 * q); sy = k * (1 - .1 * q); }
     else if (s.fx === 'zoom') sc = 1.6 - .6 * EASE.out(o);
+    else if (s.fx === 'settle') sc = 1.06 - .06 * EASE.out(o);
     else if (s.fx === 'up') dy = (1 - EASE.out(o)) * 36;
     else if (s.fx === 'down') dy = -(1 - EASE.out(o)) * 36;
     else if (s.fx === 'left') dx = -(1 - EASE.out(o)) * 48;
     else if (s.fx === 'right') dx = (1 - EASE.out(o)) * 48;
     n.g.setAttribute('transform', `translate(${s.x + dx},${s.y + s.oy + dy}) scale(${sx ?? sc},${sy ?? sc})`);
     const bg = hex(th.bg);
-    if (e.type === 'box' || e.type === 'circle') {
+    if (e.type === 'gear') {
+      n.g.setAttribute('color', css(mix(tc, rgb(th, s.hlTone), s.hl)));
+      n.rotor.setAttribute('transform', 'rotate(' + s.angle + ')');
+    } else if (e.type === 'box' || e.type === 'circle') {
       const circ = e.type === 'circle';
       const key = circ ? s.r : s.w + ',' + s.h;
       if (n.key !== key) {
@@ -1049,6 +1254,22 @@ class Stage {
       n.bar.setAttribute('height', T.bar);
       n.bar.setAttribute('width', Math.max(0, bw));
       n.bar.setAttribute('fill', css(tc));
+    } else if (e.type === 'image') {
+      if (n.key !== s.w + ',' + s.h) {
+        const d = roundRect(-s.w / 2, -s.h / 2, s.w, s.h, e.radius);
+        n.key = s.w + ',' + s.h;
+        n.clip.setAttribute('d', d); n.body.setAttribute('d', d); n.mat.setAttribute('d', d);
+        n.hl.setAttribute('d', roundRect(-s.w / 2 - 6, -s.h / 2 - 6, s.w + 12, s.h + 12, e.radius + 6));
+        for (const [k, v] of [['x', -s.w / 2], ['y', -s.h / 2], ['width', s.w], ['height', s.h]]) n.img.setAttribute(k, v);
+      }
+      n.mat.setAttribute('fill', css(hex(th.panel)));
+      n.body.setAttribute('stroke', css(mix(tc, rgb(th, s.hlTone), s.hl)));
+      n.body.setAttribute('stroke-width', 1.4 + s.hl * 2);
+      n.hl.setAttribute('stroke', css(rgb(th, s.hlTone)));
+      n.hl.setAttribute('opacity', s.hl.toFixed(3));
+      const capKey = `${s.label}|${s.w}|${s.h}`;
+      if (n.capKey !== capKey) { n.capKey = capKey; setLines(n.lab, capLines(e, s), s.h / 2 + CAP.gap, CAP.lh); }
+      n.lab.setAttribute('fill', css(hex(th.dim)));
     } else if (e.type === 'icon') {
       if (n.nk !== s.name) { n.nk = s.name; n.iconp.setAttribute('d', MOTION_ICONS[s.name] || ''); }
       n.iconp.setAttribute('stroke', css(tc));
@@ -1117,7 +1338,7 @@ class Stage {
     }
     if (e.labelMaxZoom) {
       const la = (1 - smooth(e.labelMaxZoom, e.labelMaxZoom * 1.33, z)).toFixed(3);
-      for (const t of [n.icon, n.lab, n.sub, n.title]) if (t) t.setAttribute('opacity', la);
+      for (const t of [n.icon, n.iconp, n.lab, n.sub, n.title]) if (t) t.setAttribute('opacity', la);
     }
   }
   frame(e, n, s, t, tc, bg) {
@@ -1274,6 +1495,7 @@ class Stage {
     g.textContent = '';
     if (REDUCE) return;
     for (const f of C.fx) {
+      if (!C.graphics && f.k === 'pulse') continue;
       const tail = f.k === 'flow' && !f.next ? FLOW_TAIL : 0;
       if (t < f.t0 || t > f.t1 + tail) continue;
       const p = clamp01((t - f.t0) / (f.t1 - f.t0)), col = css(rgb(th, f.tone));
@@ -1345,12 +1567,27 @@ class Stage {
         mk('circle', { cx: tp.x, cy: tp.y, r: (6 - k) * k0 * scale, fill: col, opacity: op * (.4 - k * .1) * (1 - pt.inside) }, g);
       }
       this.packet(pt, k0, col, scale, op);
+      const w = f.label && j === 0 ? textW(String(f.label), ls, 600) + ls * 1.2 : 0;
+      if (pt.edge) this.clearLabel(pt, w || 18 * k0, S, op);
       if (f.label && j === 0) {
-        const w = textW(String(f.label), ls, 600) + ls * 1.2, lo = op * (1 - pt.inside);
+        const lo = op * (1 - pt.inside);
         mk('rect', { x: pt.x - w / 2, y: pt.y - ls * 3.1, width: w, height: ls * 1.7, rx: ls * .85, fill: col, opacity: lo }, g);
         mk('text', { x: pt.x, y: pt.y - ls * 2.25, 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': ls, 'font-weight': 600, fill: th.bg, 'font-family': SANS, opacity: lo }, g).textContent = f.label;
       }
     }
+  }
+  // A packet (and its label) passing an arrow's own label chip: the chip fades out of the way, then comes back.
+  // `vis` is how visible the packet is: one that has landed (or not yet appeared) leaves the label alone.
+  clearLabel(pt, w, S, vis) {
+    const C = this.C, e = C.by[pt.edge], s = S[pt.edge], n = this.nodes[pt.edge];
+    if (!s || !s.label || !n || !n.lg) return;
+    const g = edgeGeom(e, S, C.by);
+    if (!g) return;
+    const r = labelRect(e, g, s.label), reach = (w + r[2] - r[0]) / 2 + 6;
+    const d = Math.hypot(pt.x - (r[0] + r[2]) / 2, pt.y - (r[1] + r[3]) / 2);
+    const near = (1 - smooth(reach, reach + 40, d)) * clamp01(vis);
+    const cur = n.lg.getAttribute('opacity');  // 0 is a real value (label not drawn yet), so no `|| 1`
+    if (near > 0) n.lg.setAttribute('opacity', ((cur == null ? 1 : +cur) * (1 - .9 * near)).toFixed(3));
   }
   // Between two linked flows the packet glides into the component, waits while its outline fills, and glides out.
   hold(f, t, S, col) {
@@ -1414,11 +1651,13 @@ class Player {
       if (Q.has('autoplay')) this.play();
     }
     this.render();
+    if (Q.has('fuentes')) this.showSources(true);
     if (!this.still) { this.bind(); this.loop(); }
   }
   $(sel) { return document.querySelector(sel); }
   dom() {
     const { C, spec } = this;
+    const t = (en, es) => C.es ? es : en;
     document.body.insertAdjacentHTML('afterbegin', `
 <div id="app">
   <div id="stage">
@@ -1427,50 +1666,64 @@ class Player {
       <div class="lbl tl"><b class="rec">&#9679;</b> <span id="bcStep"></span></div><div class="lbl tr" id="bcNum"></div>
       <div class="lbl bl" id="bcTime"></div><div class="lbl br" id="bcTitle"></div></div>
     <div id="intro"><div class="card">
-      <div class="eyebrow">${esc(spec.eyebrow || 'Explainer')}</div>
+      <div class="eyebrow">${esc(spec.eyebrow || t('Explainer', 'Explicación'))}</div>
       <h1>${esc(C.title)}</h1>
       ${spec.subtitle ? `<p>${md(spec.subtitle)}</p>` : ''}
-      <div class="meta">${C.steps.length} steps · ${fmtT(C.total)}</div>
-      <div class="row"><button class="primary" data-go="play">${ICON.play} Play</button><button data-go="next">Step through</button></div>
-      <div class="keys"><kbd>Space</kbd> play/pause · <kbd>←</kbd><kbd>→</kbd> step · scroll to zoom · drag to pan · <kbd>?</kbd> all keys</div>
+      <div class="meta">${C.steps.length} ${t("steps", "pasos")} · ${fmtT(C.total)}</div>
+      <div class="row"><button class="primary" data-go="play">${ICON.play} ${t("Play", "Reproducir")}</button><button data-go="next">${t("Step through", "Paso a paso")}</button></div>
+      <div class="keys"><kbd>${t("Space", "Espacio")}</kbd> ${t("play/pause", "reproducir o pausar")} · <kbd>←</kbd><kbd>→</kbd> ${t("step", "pasos")} · <kbd>R</kbd> ${t("sources", "fuentes")} · <kbd>?</kbd> ${t("all keys", "teclas")}</div>
     </div></div>
-    <div id="hud"><span id="zoomv">100%</span><button id="follow" hidden title="Back to the scripted camera (0)">Follow camera</button></div>
-    <aside id="chap" hidden><div class="dh">Chapters</div><ol>${C.steps.map((s, i) => `<li data-k="${i}"><span>${i + 1}</span>${esc(s.title)}<em>${fmtT(s.t0)}</em></li>`).join('')}</ol></aside>
-    <div id="help" hidden><div class="card"><h2>Keys</h2><table>
-      <tr><td><kbd>Space</kbd> <kbd>K</kbd></td><td>Play / pause</td></tr>
-      <tr><td><kbd>→</kbd> <kbd>L</kbd></td><td>Next step (finishes the current animation first)</td></tr>
-      <tr><td><kbd>←</kbd> <kbd>J</kbd></td><td>Previous step</td></tr>
-      <tr><td><kbd>Home</kbd> <kbd>End</kbd></td><td>Start / end</td></tr>
-      <tr><td><kbd>S</kbd></td><td>Step mode: pause after every step</td></tr>
-      ${this.voice ? '<tr><td><kbd>V</kbd></td><td>Voice on / off</td></tr>' : ''}
-      <tr><td><kbd>[</kbd> <kbd>]</kbd></td><td>Slower / faster</td></tr>
-      <tr><td><kbd>+</kbd> <kbd>−</kbd> <kbd>0</kbd></td><td>Zoom in / out / follow the scripted camera</td></tr>
-      <tr><td>Scroll · pinch · drag</td><td>Zoom at the pointer · pan</td></tr>
-      <tr><td>Double-click</td><td>Zoom into a component (background: fit)</td></tr>
-      <tr><td><kbd>O</kbd> <kbd>C</kbd> <kbd>T</kbd> <kbd>F</kbd></td><td>Chapters · captions · light/dark · full screen</td></tr>
-    </table><p>The address bar keeps the step (<code>#3</code>), so a reload or a shared link lands on the same step.</p></div></div>
+    <div id="hud"><span id="zoomv">100%</span><button id="follow" hidden title="${t("Back to the scripted camera (0)", "Volver a la cámara de la escena (0)")}">${t("Follow camera", "Seguir cámara")}</button></div>
+    <aside id="chap" hidden><div class="dh">${t("Chapters", "Capítulos")}</div><ol>${C.steps.map((s, i) => `<li data-k="${i}"><span>${i + 1}</span>${esc(s.title)}<em>${fmtT(s.t0)}</em></li>`).join('')}</ol></aside>
+    <div id="help" hidden><div class="card"><h2>${t("Keys", "Teclas")}</h2><table>
+      <tr><td><kbd>${t("Space", "Espacio")}</kbd> <kbd>K</kbd></td><td>${t("Play / pause", "Reproducir o pausar")}</td></tr>
+      <tr><td><kbd>→</kbd> <kbd>L</kbd></td><td>${t("Next step (finishes the current animation first)", "Paso siguiente (primero termina la animación en curso)")}</td></tr>
+      <tr><td><kbd>←</kbd> <kbd>J</kbd></td><td>${t("Previous step", "Paso anterior")}</td></tr>
+      <tr><td><kbd>Home</kbd> <kbd>End</kbd></td><td>${t("Start / end", "Inicio y final")}</td></tr>
+      <tr><td><kbd>R</kbd></td><td>${t("Inspect this step's sources", "Ver las fuentes de este paso")}</td></tr>
+      <tr><td><kbd>S</kbd></td><td>${t("Step mode: pause after every step", "Pausar al final de cada paso")}</td></tr>
+      ${this.voice ? `<tr><td><kbd>V</kbd></td><td>${t('Voice on / off', 'Activar o silenciar la voz')}</td></tr>` : ''}
+      <tr><td><kbd>[</kbd> <kbd>]</kbd></td><td>${t("Slower / faster", "Más lento o más rápido")}</td></tr>
+      <tr><td><kbd>+</kbd> <kbd>−</kbd> <kbd>0</kbd></td><td>${t("Zoom in / out / follow the scripted camera", "Acercar, alejar o seguir la cámara")}</td></tr>
+      <tr><td>${t("Scroll · pinch · drag", "Rueda · pellizcar · arrastrar")}</td><td>${t("Zoom at the pointer · pan", "Acercar al puntero o mover la vista")}</td></tr>
+      <tr><td>${t("Double-click", "Doble clic")}</td><td>${t("Zoom into a component (background: fit)", "Acercar un componente o encuadrar el fondo")}</td></tr>
+      <tr><td><kbd>O</kbd> <kbd>C</kbd> <kbd>T</kbd> <kbd>F</kbd></td><td>${t("Chapters · captions · light/dark · full screen", "Capítulos · subtítulos · tema · pantalla completa")}</td></tr>
+    </table><p>${t("Add <code>#3</code> to the address to open at step 3.", "Añade <code>#3</code> a la dirección para abrir el paso 3.")}</p></div></div>
     <button id="lintb" hidden></button>
   </div>
-  <div id="cap"><div class="ct"><span id="capn"></span><b id="capt"></b></div><div id="caps"></div></div>
+  <aside id="sources" lang="${C.es ? 'es' : 'en'}" aria-labelledby="sourceTitle" hidden>
+    <header><h2 id="sourceTitle">${t("Sources", "Fuentes")}</h2>
+      ${C.evidence.level == null ? '' : `<a id="saveSources" download="${t('claims', 'afirmaciones')}.md" aria-label="${t('Download the table of all claims', 'Descargar la tabla de afirmaciones de todos los pasos')}">↓ ${t('Table', 'Tabla')} .md</a>`}
+      <button id="closeSources" aria-label="${t("Close sources", "Cerrar fuentes")}" title="Esc">×</button></header>
+    <div id="sourceList" tabindex="0"></div>
+  </aside>
+  <div id="readout">
+    <div id="cap"><div class="ct"><span id="capn"></span><b id="capt"></b></div><div id="caps"></div></div>
+    <button id="bSources" lang="${C.es ? 'es' : 'en'}" aria-controls="sources" aria-expanded="false" aria-keyshortcuts="R" title="${t("Sources", "Fuentes")} (R)">
+      <span id="sourceStatus" aria-live="polite"></span>
+      <span class="source-label"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${MOTION_ICONS.book}"/></svg><span id="sourceCount"></span><kbd>R</kbd></span>
+    </button>
+  </div>
   <div id="bar">
-    <button id="bPrev" title="Previous step (←)">${ICON.prev}</button>
-    <button id="bPlay" class="primary" title="Play / pause (Space)">${ICON.play}</button>
-    <button id="bNext" title="Next step (→)">${ICON.next}</button>
+    <button id="bPrev" title="${t("Previous step (←)", "Paso anterior (←)")}">${ICON.prev}</button>
+    <button id="bPlay" class="primary" title="${t("Play / pause (Space)", "Reproducir o pausar (Espacio)")}">${ICON.play}</button>
+    <button id="bNext" title="${t("Next step (→)", "Siguiente paso (→)")}">${ICON.next}</button>
     <div id="tl">${C.steps.map(() => '<div class="seg"><i></i></div>').join('')}<div id="tip" hidden></div></div>
     <span id="time"></span>
-    <button id="bRate" class="txt" title="Speed ([ and ])">1×</button>
-    ${this.voice ? '<button id="bVoice" class="txt" title="Voice on / off (V)">Voice on</button>' : ''}
-    ${this.voices && Object.keys(this.voices).length > 1 ? `<select id="sVoice" title="Narrator voice">${Object.keys(this.voices).map(n => `<option value="${esc(n)}">${esc(voiceName(n))}</option>`).join('')}</select>` : ''}
-    <button id="bStep" class="txt" title="Pause after every step (S)">Step mode</button>
+    <button id="bRate" class="txt" title="${t("Speed ([ and ])", "Velocidad ([ y ])")}">1×</button>
+    ${this.voice ? `<button id="bVoice" class="txt" title="${t('Voice on / off', 'Activar o silenciar la voz')} (V)">${t('Voice on', 'Con voz')}</button>` : ''}
+    ${this.voices && Object.keys(this.voices).length > 1 ? `<select id="sVoice" title="${t("Narrator voice", "Voz del narrador")}">${Object.keys(this.voices).map(n => `<option value="${esc(n)}">${esc(voiceName(n))}</option>`).join('')}</select>` : ''}
+    <button id="bStep" class="txt" title="${t("Pause after every step (S)", "Pausar después de cada paso (S)")}">${t("Step mode", "Por pasos")}</button>
     <span class="sep"></span>
-    <button id="bZo" class="txt" title="Zoom out (−)">−</button>
-    <button id="bFit" title="Fit / follow the camera (0)">${ICON.fit}</button>
-    <button id="bZi" class="txt" title="Zoom in (+)">+</button>
+    <button id="bZo" class="txt" title="${t("Zoom out (−)", "Alejar (−)")}">−</button>
+    <button id="bFit" title="${t("Fit / follow the camera (0)", "Seguir la cámara (0)")}">${ICON.fit}</button>
+    <button id="bZi" class="txt" title="${t("Zoom in (+)", "Acercar (+)")}">+</button>
     <span class="sep"></span>
-    <button id="bChap" title="Chapters (O)">${ICON.list}</button>
-    <button id="bHelp" class="txt" title="Keys (?)">?</button>
+    <button id="bChap" title="${t("Chapters (O)", "Capítulos (O)")}">${ICON.list}</button>
+    <button id="bHelp" class="txt" title="${t("Keys (?)", "Teclas (?)")}">?</button>
   </div>
 </div>`);
+    if (viewport && (Q.has('still') || Q.has('lint'))) this.$('#app').style.width = Math.min(innerWidth, +viewport[1]) + 'px';
     this.svg = this.$('#svg');
     this.segs = [...document.querySelectorAll('.seg')];
     this.segs.forEach((g, i) => { g.style.flexGrow = (C.steps[i].t1 - C.steps[i].t0).toFixed(3); });
@@ -1482,10 +1735,41 @@ class Player {
       b.title = issues.map(i => `step ${i.step}: ${i.msg}`).join('\n');
     }
   }
+  showSources(open) {
+    const box = this.$('#sources'), b = this.$('#bSources');
+    box.hidden = !open;
+    b.setAttribute('aria-expanded', String(open));
+    if (open) {
+      this.sourceFocus = document.activeElement;
+      this.hideIntro();
+      this.pause();
+      this.syncVoice();
+      this.$('#chap').hidden = this.$('#help').hidden = true;
+      const download = this.$('#saveSources');
+      if (download && !download.hasAttribute('href')) {
+        download.href = 'data:text/markdown;charset=utf-8,' + encodeURIComponent(MotionEvidence.table(this.C));
+      }
+      this.updateSources(true);
+      if (!this.still) this.$('#closeSources').focus();
+    } else if (this.sourceFocus?.isConnected && this.sourceFocus !== document.body) this.sourceFocus.focus();
+    else this.$('#closeSources').blur();
+  }
+  updateSources(force) {
+    const k = this.k, s = this.C.steps[k], panel = this.$('#sources');
+    // Keep evidence on screen until the corresponding drawing actually disappears.
+    const rows = s.claims.filter(r => !r.element || this.stage.nodes[r.element]?.vis);
+    if (!force && this.rows?.length === rows.length && rows.every((r, i) => this.rows[i] === r)) return;
+    this.rows = rows;
+    const { state, label, count } = MotionEvidence.summary(rows, this.C.es);
+    this.$('#bSources').dataset.state = state;
+    this.$('#sourceStatus').textContent = (state === 2 ? '⚠ ' : '') + label;
+    this.$('#sourceCount').textContent = (this.C.es ? 'Fuentes' : 'Sources') + (count ? ' · ' + count : '');
+    if (!panel.hidden) MotionEvidence.panel(this.$('#sourceList'), s, k, this.C.evidence.level, rows, this.C.es);
+  }
   toggleVoice() {
     if (!this.voice) return;
     this.muted = !this.muted;
-    this.$('#bVoice').textContent = this.muted ? 'Voice off' : 'Voice on';
+    this.$('#bVoice').textContent = this.C.es ? (this.muted ? 'Sin voz' : 'Con voz') : (this.muted ? 'Voice off' : 'Voice on');
     if (this.playing && this.until !== Infinity) {
       this.until = this.stepMode ? this.nextStop() : Math.max(this.t, this.stopOf(this.idx(this.t)));
     }
@@ -1599,6 +1883,8 @@ class Player {
 
   bind() {
     const $ = s => this.$(s);
+    $('#bSources').onclick = () => this.showSources($('#sources').hidden);
+    $('#closeSources').onclick = () => this.showSources(false);
     $('#bPlay').onclick = () => this.toggle();
     $('#bNext').onclick = () => this.next();
     $('#bPrev').onclick = () => this.prev();
@@ -1610,8 +1896,13 @@ class Player {
     $('#bZi').onclick = () => this.zoomBy(1.4);
     $('#bZo').onclick = () => this.zoomBy(1 / 1.4);
     $('#bFit').onclick = $('#follow').onclick = () => this.fitView();
-    $('#bChap').onclick = () => { $('#chap').hidden = !$('#chap').hidden; };
-    $('#bHelp').onclick = () => { $('#help').hidden = !$('#help').hidden; };
+    const toggleOverlay = (box, other) => {
+      if (!$('#sources').hidden) this.showSources(false);
+      $(other).hidden = true;
+      $(box).hidden = !$(box).hidden;
+    };
+    $('#bChap').onclick = () => toggleOverlay('#chap', '#help');
+    $('#bHelp').onclick = () => toggleOverlay('#help', '#chap');
     $('#help').onclick = ev => { if (ev.target.id === 'help') $('#help').hidden = true; };
     $('#lintb').onclick = () => alert($('#lintb').title);
     $('#intro').onclick = ev => {
@@ -1657,21 +1948,43 @@ class Player {
       const p = this.toSvg(ev.clientX, ev.clientY);
       this.zoomBy(Math.exp(-ev.deltaY * (ev.ctrlKey ? .012 : .0022)), p.x, p.y);
     }, { passive: false });
+    const pointers = new Map();
+    const gesture = () => {
+      const [a, b = a] = pointers.values();
+      return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, span: Math.max(1, Math.hypot(b.x - a.x, b.y - a.y)) };
+    };
     let drag = null;
+    const rebase = () => {
+      if (!pointers.size) { drag = null; stage.classList.remove('panning'); return; }
+      // Account for the letterbox around the SVG. Re-anchor when a finger joins or leaves.
+      const cam = { ...this.cam() }, r = svg.getBoundingClientRect();
+      drag = { ...gesture(), cam, cx: r.left + r.width / 2, cy: r.top + r.height / 2,
+        units: Math.max(cam.w / r.width, cam.h / r.height), moved: false };
+    };
     svg.onpointerdown = ev => {
-      if (ev.button !== 0) return;
+      if (ev.button !== 0 || pointers.size >= 2) return;
       try { svg.setPointerCapture(ev.pointerId); } catch (_) { /* synthetic events have no capturable pointer */ }
-      drag = { x: ev.clientX, y: ev.clientY, cam: Object.assign({}, this.utgt || this.cam()), upp: 1 / svg.getScreenCTM().a, moved: false };
+      pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+      rebase();
     };
     svg.onpointermove = ev => {
-      if (!drag) return;
-      const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y;
-      if (!drag.moved && Math.hypot(dx, dy) < 3) return;
+      if (!drag || !pointers.has(ev.pointerId)) return;
+      pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+      const { x, y, span } = gesture(), { cam, units, cx, cy } = drag;
+      if (!drag.moved && Math.hypot(x - drag.x, y - drag.y, span - drag.span) < 3) return;
       drag.moved = true;
       stage.classList.add('panning');
-      this.setU({ x: drag.cam.x - dx * drag.upp, y: drag.cam.y - dy * drag.upp, w: drag.cam.w, h: drag.cam.h }, true);
+      // Clamp before anchoring, or continuing to pinch at the limit makes the diagram drift.
+      const w = Math.max(this.C.W / 12, Math.min(this.C.W * 3, cam.w * drag.span / span));
+      const ratio = w / cam.w, h = cam.h * ratio;
+      this.setU({
+        x: cam.x + (cam.w - w) / 2 + units * (drag.x - cx - (x - cx) * ratio),
+        y: cam.y + (cam.h - h) / 2 + units * (drag.y - cy - (y - cy) * ratio), w, h,
+      }, true);
     };
-    svg.onpointerup = () => { drag = null; stage.classList.remove('panning'); };
+    svg.onpointerup = svg.onpointercancel = svg.onlostpointercapture = ev => {
+      if (pointers.delete(ev.pointerId)) rebase();
+    };
     svg.ondblclick = ev => {
       const n = ev.target.closest('[data-id]'), e = n && this.C.by[n.dataset.id];
       if (!e) return this.fitView();
@@ -1681,8 +1994,9 @@ class Player {
     // Mouse clicks must not leave focus on a button, or Space would toggle twice.
     document.querySelectorAll('#app button').forEach(b => b.addEventListener('mousedown', e => e.preventDefault()));
     addEventListener('keydown', ev => {
-      if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
-      if ((ev.key === ' ' || ev.key === 'Enter') && ev.target.closest && ev.target.closest('button')) return;
+      if (ev.metaKey || ev.ctrlKey || ev.altKey || ev.target.closest?.('select')) return;
+      if ((ev.key === ' ' || ev.key === 'Enter') && ev.target.closest?.('button, a')) return;
+      if (ev.target.closest?.('#sourceList') && ['PageUp', 'PageDown', 'Home', 'End', ' '].includes(ev.key)) return;
       const k = ev.key.length === 1 ? ev.key.toLowerCase() : ev.key;
       const act = {
         ' ': () => this.toggle(), k: () => this.toggle(),
@@ -1691,12 +2005,13 @@ class Player {
         Home: () => { this.hideIntro(); this.seek(0); }, End: () => { this.hideIntro(); this.seek(this.C.total); this.pause(); },
         s: () => this.toggleStep(), '[': () => this.speed(-1), ']': () => this.speed(1), v: () => this.toggleVoice(),
         '+': () => this.zoomBy(1.4), '=': () => this.zoomBy(1.4), '-': () => this.zoomBy(1 / 1.4), '_': () => this.zoomBy(1 / 1.4), '0': () => this.fitView(),
-        o: () => { $('#chap').hidden = !$('#chap').hidden; },
+        r: () => this.showSources($('#sources').hidden),
+        o: $('#bChap').onclick,
         c: () => { $('#cap').hidden = !$('#cap').hidden; },
         t: () => this.flipTheme(),
         f: () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(),
-        '?': () => { $('#help').hidden = !$('#help').hidden; }, h: () => { $('#help').hidden = !$('#help').hidden; },
-        Escape: () => { $('#help').hidden = true; $('#chap').hidden = true; },
+        '?': $('#bHelp').onclick, h: $('#bHelp').onclick,
+        Escape: () => { $('#help').hidden = true; $('#chap').hidden = true; if (!$('#sources').hidden) this.showSources(false); },
       }[k];
       if (!act) return;
       ev.preventDefault();
@@ -1751,6 +2066,7 @@ class Player {
       this.$('#capn').textContent = `${k + 1} / ${C.steps.length}`;
       this.$('#capt').textContent = s.title;
       this.$('#caps').innerHTML = md(s.say);
+      this.updateSources(true);
       cap.classList.remove('in');
       void cap.offsetWidth;
       cap.classList.add('in');
@@ -1761,12 +2077,14 @@ class Player {
       const f = Math.floor(this.t * 30), pad = v => String(v).padStart(2, '0');
       this.$('#bcTime').textContent = `${pad(Math.floor(f / 108000))}:${pad(Math.floor(f / 1800) % 60)}:${pad(Math.floor(f / 30) % 60)}:${pad(f % 30)}`;
       this.$('#bcStep').textContent = C.steps[k].title;
-      this.$('#bcNum').textContent = `STEP ${pad(k + 1)} / ${pad(C.steps.length)}`;
+      this.$('#bcNum').textContent = `${C.es ? 'PASO' : 'STEP'} ${pad(k + 1)} / ${pad(C.steps.length)}`;
       this.$('#bcTitle').textContent = C.title;
     }
+    if (C.evidence.attached.size) this.updateSources(false);
     if (this.still) return;
     const end = this.t >= C.total - 1e-3;
-    this.$('#bPlay').innerHTML = this.playing ? ICON.pause : end ? ICON.replay : ICON.play;
+    const icon = this.playing ? ICON.pause : end ? ICON.replay : ICON.play;
+    if (this.playIcon !== icon) { this.$('#bPlay').innerHTML = icon; this.playIcon = icon; }
     this.$('#time').textContent = `${fmtT(this.t)} / ${fmtT(C.total)}`;
     this.$('#bRate').textContent = `${this.rate}×`;
     this.$('#bStep').classList.toggle('on', this.stepMode);
@@ -1788,7 +2106,7 @@ function sheet(C, theme) {
   const root = document.createElement('div');
   root.id = 'sheet';
   root.style.setProperty('--cols', cols);
-  root.innerHTML = `<h1>${esc(C.title)} <span>${n} steps · ${fmtT(C.total)}</span></h1>`;
+  root.innerHTML = `<h1>${esc(C.title)} <span>${n} ${C.es ? 'pasos' : 'steps'} · ${fmtT(C.total)}</span></h1>`;
   document.body.prepend(root);
   C.steps.forEach((st, k) => {
     const card = document.createElement('div');
@@ -1796,7 +2114,14 @@ function sheet(C, theme) {
     card.innerHTML = `<svg xmlns="${NS}"></svg><div class="cc"><b>${k + 1} · ${esc(st.title)}</b> ${md(st.say)}</div>`;
     root.appendChild(card);
     card.firstChild.style.aspectRatio = `${C.W} / ${C.H}`;
-    new Stage(card.firstChild, C, THEMES[theme]).paint(st.rest);
+    const stage = new Stage(card.firstChild, C, THEMES[theme]);
+    stage.paint(st.rest);
+    const tag = document.createElement('strong');
+    tag.className = 'sheet-evidence';
+    const info = MotionEvidence.summary(st.claims.filter(r => !r.element || stage.nodes[r.element]?.vis), C.es);
+    tag.dataset.state = info.state;
+    tag.textContent = info.label;
+    card.lastChild.prepend(tag);
   });
   lint(`sheet-height ${Math.ceil(document.documentElement.scrollHeight)}`);
 }
@@ -1811,6 +2136,10 @@ function scene(spec) {
       const C = compile(spec);
       lintLayout(C);
       lint('motion-lint 1');
+      if (C.evidence.level != null) {
+        const all = C.steps.flatMap(s => s.claims);
+        lint('evidence level ' + C.evidence.level + ' claims ' + all.length + ' unverified ' + all.filter(r => r.state === 2).length);
+      }
       lint(`size ${C.W} ${C.H}`);
       lint(`steps ${C.steps.length}`);
       lint(`duration ${C.total.toFixed(1)}`);
@@ -1824,8 +2153,12 @@ function scene(spec) {
       const want = Q.get('theme') || spec.theme || 'dark', theme = THEMES[want] ? want : 'dark';
       if (theme !== want) lint(`warn unknown theme '${want}' (use ${Object.keys(THEMES).join(', ')})`);
       document.documentElement.dataset.theme = theme;
+      document.documentElement.dataset.grafica = GRAPHICS[C.graphics];
+      if (spec.lang) document.documentElement.lang = spec.lang;
       document.title = C.title;
       if (!C.steps.length) return fatal('The scene has no steps. Add at least one { title, say, do: [...] }.');
+      if (Q.has('sources') || Q.has('claims')) lint(MotionEvidence.table(C));
+      if (Q.has('sources')) return;
       if (Q.has('sheet')) return sheet(C, theme);
       Motion.player = new Player(C, spec, theme);
     } catch (err) {
@@ -1838,5 +2171,5 @@ function scene(spec) {
 }
 addEventListener('load', () => { if (!booted) lint('error no Motion.scene({...}) call ran'); });
 
-window.Motion = { scene, compile, stateAt, version: 1 };
+window.Motion = { scene, compile, stateAt, portrait, version: 2 };
 })();

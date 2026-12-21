@@ -4,7 +4,14 @@
 const hosts = ['mac1', 'mac2', 'mac3'];
 const idle = 'idle · labels: self-hosted, macOS';
 
+const runners = { url: 'https://docs.github.com/en/actions/reference/runners/self-hosted-runners', titulo: 'GitHub · Self-hosted runners', ubicacion: 'Routing precedence, communication requirements', primaria: true };
+const workflow = { url: 'https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax', titulo: 'GitHub · Workflow syntax', ubicacion: 'on.push and jobs.<job_id>.runs-on', primaria: true };
+const listener = { url: 'https://github.com/actions/runner/blob/main/docs/design/auth.md', titulo: 'actions/runner · Design', ubicacion: 'Message queue and HTTP long poll', primaria: true };
+const worker = { url: 'https://github.com/actions/runner/blob/main/src/Runner.Listener/JobDispatcher.cs', titulo: 'Runner.Listener · JobDispatcher', ubicacion: 'Runner.Worker and worker process lifecycle', primaria: true };
+const demo = { archivo: 'gha-self-hosted-runner.scene.js', ubicacion: 'Illustrative three-Mac fleet, labels, workflow and green result' };
+
 Motion.scene({
+  detalle: 'medio', investigacion: 1, grafica: 'rico', permitirNoVerificado: false,
   title: 'How a GitHub Actions job reaches a self-hosted Mac',
   subtitle: 'Push → job → runner → check, and why runners **pull** instead of being pushed to',
   eyebrow: 'System',
@@ -24,7 +31,7 @@ Motion.scene({
     { id: 'lis', type: 'box', x: 1150, y: 178, w: 150, h: 46, label: 'Runner.Listener', sub: 'holds the long poll', size: 11, minZoom: 2.8, tone: 'teal' },
     { id: 'wrk', type: 'box', x: 1350, y: 178, w: 150, h: 46, label: 'Runner.Worker', sub: 'one per job', size: 11, minZoom: 2.8, tone: 'accent' },
     { id: 'spawn', type: 'arrow', from: 'lis', to: 'wrk', label: 'starts', labelSize: 7, width: 1, minZoom: 2.8 },
-    { id: 'dnote', type: 'text', x: 1250, y: 226, text: 'The Worker runs each step as a child process, then exits.', size: 8, tone: 'dim', minZoom: 2.8 },
+    { id: 'dnote', type: 'text', x: 1250, y: 226, text: 'The worker executes this job and exits when it finishes.', size: 8, tone: 'dim', minZoom: 2.8 },
 
     { id: 'push', type: 'arrow', from: 'dev', to: 'repo', label: 'git push' },
     { id: 'trig', type: 'arrow', from: 'repo', to: 'actions', label: 'on: push' },
@@ -34,29 +41,37 @@ Motion.scene({
     { id: 'poll3', type: 'arrow', from: 'mac3', to: 'actions', dashed: true, tone: 'teal' },
     { id: 'fetch', type: 'arrow', from: 'mac1', to: 'repo', dashed: true, label: 'git fetch' },
 
-    { id: 'pull', type: 'note', x: 1250, y: 720, w: 520, tone: 'warn', title: 'Runners pull; GitHub never pushes',
+    { id: 'pull', type: 'note', x: 1250, y: 720, w: 520, tone: 'warn', title: 'The runner opens the connection',
       text: 'Each runner dials out over HTTPS (port 443). The Macs need no inbound firewall rule.' },
   ],
   steps: [
     { title: 'A push lands on GitHub', say: 'You push a commit. The workflow file in `.github/workflows/` says what runs, and on which runners (`runs-on`).',
+      estado: 'verificado', fuente: [workflow, demo],
       do: [{ show: 'dev' }, { show: ['gh', 'repo'] }, { show: 'push' }, { flow: 'push', label: 'commit' }] },
     { title: 'Actions turns the push into a job', say: 'The Actions service matches the push against the workflow triggers and queues the job, tagged with its `runs-on` labels.',
+      estado: 'verificado', fuente: [workflow, runners],
       do: [{ show: ['actions', 'trig'] }, { flow: 'trig' }, { show: ['queue', 'enq'] }, { flow: 'enq', label: 'job' }, { pulse: 'queue' }] },
-    { title: 'Runners are already waiting', say: 'Each Mac runs the runner agent, which keeps an **outbound** HTTPS long poll open to GitHub. GitHub never connects in to the Macs.',
+    { title: 'Runners are already waiting', say: 'Each Mac runs the runner agent, which keeps an **outbound** HTTPS long poll open to GitHub. That connection carries job messages.',
+      estado: 'verificado', fuente: [runners, listener],
       do: [{ show: 'fleet' }, { show: hosts, stagger: .12 }, { show: ['poll1', 'poll2', 'poll3'], stagger: .12 },
            { flow: 'poll1', tone: 'teal' }, { flow: 'poll2', tone: 'teal', with: true }, { flow: 'poll3', tone: 'teal', with: true }, { show: 'pull' }] },
-    { title: 'A matching idle runner takes it', say: 'An idle runner whose labels match gets the job, delivered as the reply on its own long poll.',
+    { title: 'A matching idle runner takes it', say: 'GitHub assigns this job to an online, idle runner matching its labels and group. The listener receives a job message.',
+      estado: 'verificado', fuente: [runners, listener],
       do: [{ highlight: 'mac1' }, { flow: 'poll1', reverse: true, label: 'job', tone: 'accent' },
            { set: 'mac1', sub: 'busy · running the job', tone: 'accent' }, { pulse: 'mac1', with: true }] },
     { title: 'Zoom in: inside the runner', say: '`Runner.Listener` holds the connection. For each job it starts a `Runner.Worker` process, which runs the steps and exits when the job ends.',
+      estado: 'verificado', fuente: [listener, worker],
       do: [{ show: ['lis', 'wrk', 'spawn', 'dnote'], dur: .1 }, { camera: 'mac1', pad: 30, with: true }, { flow: 'spawn', label: 'job', dur: 1 }] },
     { title: 'Checkout pulls the code', say: '`actions/checkout` fetches the repository from GitHub over HTTPS, then the build steps run on the Mac itself.',
+      estado: 'verificado', fuente: [demo, 'https://github.com/actions/checkout'],
       do: [{ camera: 'canvas' }, { show: 'fetch' }, { flow: 'fetch', reverse: true, label: 'code' }] },
     { title: 'Results flow back', say: 'Logs stream back while the steps run. When the job ends, the result appears as a check on the commit and the runner goes back to polling.',
+      estado: 'verificado', fuente: [demo, 'https://docs.github.com/en/actions/how-tos/monitor-workflows/use-workflow-run-logs'],
       do: [{ flow: 'poll1', label: 'logs + status' }, { flow: 'trig', reverse: true, label: '✓ checks' },
            { set: 'repo', sub: '✓ checks passed', tone: 'ok', with: true }, { hide: 'fetch' },
            { unhighlight: 'mac1', with: true }, { set: 'mac1', sub: idle, tone: 'plain', with: true }] },
-    { title: 'No free runner? The job waits', say: 'If every matching runner is busy or offline, the job waits in the queue (up to 24 h, then it fails). A queue that keeps backing up means too few runners for those labels.',
+    { title: 'No free runner? The job waits', say: 'If all matching runners are busy or offline, the job waits. A job queued for more than **24 hours** fails.',
+      estado: 'verificado', fuente: runners,
       do: [{ set: hosts, sub: 'busy', tone: 'warn' }, { focus: ['queue', ...hosts, 'actions', 'enq'], with: true }, { pulse: 'queue', tone: 'warn' }] },
   ],
 });

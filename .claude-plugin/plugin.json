@@ -1,7 +1,7 @@
 {
   "name": "motion-explainer",
-  "version": "1.5.0",
-  "description": "Explain anything as a motion-graphics animation you can pause, step through and zoom into. One self-contained HTML file.",
+  "version": "2.0.0",
+  "description": "Build an interactive, offline HTML explainer with step-by-step animation, inspectable sources and optional narration or video export.",
   "author": { "name": "Alan Cervantes", "url": "https://github.com/4lxn" },
   "homepage": "https://4lxn.github.io/motion-explainer/",
   "repository": "https://github.com/4lxn/motion-explainer",

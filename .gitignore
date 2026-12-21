@@ -1,5 +1,7 @@
 # built from *.scene.js by bin/motion build
 examples/*.html
+examples/*.voice/
+examples/*.claims.md
 .DS_Store
 __pycache__/
 .claude/

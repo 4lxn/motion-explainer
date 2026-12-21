@@ -20,9 +20,9 @@ const elements = [
     '    if a[mid] < target: lo = mid + 1',
     '    else: hi = mid - 1',
   ] },
-  { id: 'cmp', type: 'text', x: 1030, y: 600, value: 0, fmt: 'comparisons: {}', size: 30, align: 'start' },
+  { id: 'cmp', type: 'text', x: 1030, y: 600, value: 0, fmt: 'probes: {}', size: 30, align: 'start' },
   { id: 'why', type: 'note', x: 1240, y: 735, w: 420, size: 19, tone: 'ok', title: 'Why it is fast',
-    text: 'Each comparison halves what is left. A million sorted items need at most 20 looks (log₂ 1,000,000 ≈ 20).' },
+    text: 'Each miss removes at least half the candidates. A million sorted items take at most 20 probes.' },
 ];
 
 const cells = a.map((_, i) => `c${i}`);
@@ -41,7 +41,7 @@ while (lo <= hi) {
   n++;
   steps.push({
     title: `Look at the middle (index ${m})`,
-    say: `mid = (${lo} + ${hi}) // 2 = ${m}, and a[${m}] is **${a[m]}**. One comparison against ${target} decides which half to keep.`,
+    say: `mid = (${lo} + ${hi}) // 2 = ${m}, and a[${m}] is **${a[m]}**. Compare that value with ${target} to choose the next move.`,
     do: [
       { line: 'code', n: 3 },
       n === 1 ? { show: 'mid' } : { move: 'mid', to: `c${m}`, dy: -120 },
@@ -52,7 +52,7 @@ while (lo <= hi) {
   if (a[m] === target) {
     steps.push({
       title: `Found ${target} at index ${m}`,
-      say: `a[${m}] equals the target, so we return ${m}. It took **${n} comparisons**; a linear scan needs ${m + 1}.`,
+      say: `a[${m}] equals the target, so we return ${m}. We probed **${n} positions**. Scanning from the left takes ${m + 1}.`,
       do: [
         { line: 'code', n: 4 },
         { set: `c${m}`, tone: 'ok' },
@@ -81,14 +81,20 @@ while (lo <= hi) {
 }
 
 steps.push({
-  title: 'Why it scales', say: 'Halving is what makes it fast: doubling the array adds only **one** more comparison.',
+  title: 'Why it scales', say: 'Each miss removes at least half the remaining candidates. Doubling the array adds **one probe** to the worst case.',
   do: [{ camera: 'canvas' }, { show: 'why' }],
 });
 
+const trace = { archivo: 'binary-search.scene.js', ubicacion: 'Array a, target and the lo..hi loop above. Indices start at 0.', primaria: true };
+const method = { url: 'https://xlinux.nist.gov/dads/HTML/binarySearch.html', titulo: 'NIST · Binary search', ubicacion: 'Definition and running time' };
+
 Motion.scene({
+  detalle: 'profundo', investigacion: 2, grafica: 'rico', permitirNoVerificado: false,
   title: 'Binary search',
   subtitle: `Finding ${target} in a sorted array by halving the search range`,
   eyebrow: 'Algorithm',
   elements,
-  steps,
+  steps: steps.map((s, i) => i + 1 === steps.length
+    ? { ...s, estado: 'inferido', fuente: [trace, method], motivo: 'For n ≥ 1 the maximum probe count is floor(log₂ n) + 1. For 1,000,000 it is 20.' }
+    : { ...s, estado: 'verificado', fuente: [trace, method] }),
 });

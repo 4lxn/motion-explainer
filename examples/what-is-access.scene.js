@@ -26,7 +26,7 @@ const cmp = ['cmpX', 'cmpA', 'cmpS'];
 
 els.push(
   { id: 'hero', type: 'title', x: 440, y: 400, kicker: 'Microsoft Access', text: 'A database that fits in one file', size: 72, maxw: 1000 },
-  { id: 'heroSub', type: 'text', x: 440, y: 610, align: 'start', text: 'Part of Microsoft 365  ·  Windows only  ·  for small teams', size: 26, tone: 'dim' },
+  { id: 'heroSub', type: 'text', x: 440, y: 610, align: 'start', text: 'Desktop example  ·  a shop using Windows', size: 26, tone: 'dim' },
 
   // Navigation pane: the objects that live inside the .accdb
   { id: 'nav', type: 'zone', x: 195, y: 455, w: 250, h: 710, label: 'my-business.accdb' },
@@ -35,7 +35,7 @@ els.push(
   { id: 'navF', type: 'box', x: 195, y: 440, w: 200, h: 104, label: 'Forms', icon: 'laptop' },
   { id: 'navR', type: 'box', x: 195, y: 565, w: 200, h: 104, label: 'Reports', icon: 'file' },
   { id: 'navM', type: 'box', x: 195, y: 690, w: 200, h: 104, label: 'Macros & VBA', icon: 'zap' },
-  { id: 'objT', type: 'title', x: 470, y: 420, kicker: 'One .accdb file', text: 'Each kind of object is a feature', size: 52, maxw: 960 },
+  { id: 'objT', type: 'title', x: 470, y: 420, kicker: 'One .accdb file', text: 'Five objects we will use', size: 52, maxw: 960 },
 
   { id: 'cliT', type: 'text', x: 1090, y: 200, align: 'start', text: 'Customers', size: 26, weight: 700 },
   { id: 'pedT', type: 'text', x: 430, y: 200, align: 'start', text: 'Orders', size: 26, weight: 700 },
@@ -58,7 +58,7 @@ table('res', 1090, 610, [['Name', 190], ['Date', 120], ['Total', 110]],
 
 els.push(
   { id: 'nKey', type: 'note', x: 700, y: 640, w: 460, tone: 'accent', title: 'Primary key',
-    text: 'Identifies each record and never repeats. Access creates the Id field (AutoNumber) for you.' },
+    text: 'Identifies each record and never repeats. Here we use the AutoNumber field Id.' },
 
   { id: 'rel', type: 'arrow', from: 'cli-h0', to: 'ped-h3', label: 'one to many', glow: true },
   { id: 'one', type: 'text', x: 1078, y: 226, text: '1', size: 22, weight: 700, tone: 'accent' },
@@ -75,7 +75,7 @@ els.push(
   { id: 'form', type: 'frame', kind: 'window', x: 640, y: 710, w: 460, h: 220, title: 'Form: Orders', size: 20, typed: 0,
     lines: ['Date:        Feb 20', 'Total:       $950', 'CustomerId:  2  (Luke Park)', '◀   Record 5 of 5   ▶'] },
   { id: 'af', type: 'arrow', from: 'form', to: 'ped-4-1' },
-  { id: 'nSave', type: 'note', x: 1295, y: 690, w: 400, tone: 'accent', title: 'No Save button',
+  { id: 'nSave', type: 'note', x: 1295, y: 690, w: 400, tone: 'accent', title: 'Saving a record',
     text: 'Access saves the record to the table when you move to the next one or close the form.' },
 
   { id: 'rep', type: 'frame', kind: 'window', x: 860, y: 690, w: 660, h: 230, title: 'Report: Sales by customer', size: 18, mono: true, typed: 0,
@@ -84,7 +84,7 @@ els.push(
   { id: 'ar1', type: 'arrow', from: [650, 500], to: [700, 566] },
   { id: 'ar2', type: 'arrow', from: [1295, 410], to: [1040, 566] },
   { id: 'nPdf', type: 'note', x: 1370, y: 690, w: 300, tone: 'accent', title: 'Share',
-    text: 'Print it, or export it to PDF in one click.' },
+    text: 'Print the report or export it to PDF.' },
 
   { id: 'vba', type: 'code', x: 900, y: 330, w: 700, title: 'VBA module: Month end', size: 26,
     lines: ['Private Sub btnCloseMonth_Click()', '    DoCmd.OpenQuery "OrdersThisMonth"', '    DoCmd.OutputTo acOutputReport, _', '        "SalesByCustomer", acFormatPDF', 'End Sub'] },
@@ -105,13 +105,19 @@ els.push(
   { id: 'cmpX', type: 'note', x: 560, y: 330, w: 360, size: 22, title: 'Excel',
     text: 'A list or calculations: one table, little data, one person.' },
   { id: 'cmpA', type: 'note', x: 950, y: 330, w: 360, size: 22, tone: 'accent', title: 'Access',
-    text: 'Several related tables, forms and reports. A small team on Windows; files up to 2 GB.' },
+    text: 'Several related tables, forms and reports. Windows. The 2 GB limit includes system objects.' },
   { id: 'cmpS', type: 'note', x: 1340, y: 330, w: 360, size: 22, tone: 'info', title: 'SQL Server or a web app',
     text: 'Many users at once, access from the web or a phone, lots of data.' },
   { id: 'end', type: 'title', x: 400, y: 680, kicker: 'In short', text: 'Related data, small team, Windows: Access.', size: 52, maxw: 1140 },
 );
 
+const sample = { archivo: 'what-is-access.scene.js', titulo: 'Sample orders',
+  ubicacion: 'Tables cli, ped and res. Customer 9 is missing. The accepted fifth order totals $950.', primaria: true };
+const ms = slug => ({ url: 'https://support.microsoft.com/en-us/access/' + slug, primaria: true });
+const basics = ms('database-basics');
+
 Motion.scene({
+  detalle: 'profundo', investigacion: 1, grafica: 'rico', permitirNoVerificado: false,
   title: 'What is Microsoft Access?',
   subtitle: 'What it is and its features: **tables**, **relationships**, **queries**, **forms**, **reports**, **macros** and **external data**',
   eyebrow: 'Databases',
@@ -119,16 +125,19 @@ Motion.scene({
   elements: els,
   steps: [
     { title: 'What is Access?',
-      say: 'Microsoft Access is a **database** program. It keeps your data, and the tools to use it, in a single file. It comes with several Microsoft 365 plans and runs only on Windows.',
+      estado: 'verificado', fuente: [basics, 'https://www.microsoft.com/en-us/microsoft-365/access'],
+      say: 'Microsoft Access is a **database** program for Windows. Here a shop keeps its orders, tables and forms in one file.',
       do: [{ show: 'hero' }, { show: 'heroSub', fx: 'up' }] },
 
     { title: 'One file, five kinds of objects',
-      say: 'Everything lives in one **.accdb** file. Its navigation pane shows five kinds of objects: **tables**, **queries**, **forms**, **reports** and **macros**. Each one is a feature of Access.',
+      estado: 'verificado', fuente: [basics, sample],
+      say: 'In this **.accdb** file we will use five kinds of objects. Tables hold data. Queries, forms, reports and macros help us use it. Access also supports code modules.',
       do: [{ hide: ['hero', 'heroSub'] }, { show: 'nav' }, { show: navs, stagger: .15 }, { show: 'objT' },
            { set: 'navT', sub: 'store' }, { set: 'navQ', sub: 'ask', with: true }, { set: 'navF', sub: 'enter', with: true },
            { set: 'navR', sub: 'present', with: true }, { set: 'navM', sub: 'automate', with: true }] },
 
     { title: 'Tables: where the data lives',
+      estado: 'verificado', fuente: [sample, ms('create-a-table-and-add-fields'), ms('add-or-change-a-table-s-primary-key-in-access')],
       say: '**Tables** hold the data in rows and columns, like Excel, but every field has a **type**: text, number, date, currency or yes/no. The **primary key** identifies each record.',
       do: [{ hide: 'objT' }, { set: navs, sub: '', with: true }, { set: 'navT', tone: 'accent', sub: 'Customers' },
            { show: 'cliT' }, { show: all('cli'), stagger: .03 },
@@ -138,6 +147,7 @@ Motion.scene({
            { unhighlight: '*' }, { highlight: [...row('ds', 0), ...col('cli', 0)], tone: 'accent' }, { show: 'nKey' }] },
 
     { title: 'Relationships: each fact once',
+      estado: 'verificado', fuente: [sample, ms('create-edit-or-delete-a-relationship')],
       say: '**Relationships** connect tables. Orders stores only the customer number, not the name. With **referential integrity**, Access rejects orders for customers that do not exist.',
       do: [{ hide: ['lblCampo', 'lblReg', 'dsT', ...all('ds'), 'key', 'nKey'] }, { unhighlight: '*', with: true },
            { show: 'pedT' }, { show: all('ped', 4), stagger: .02 }, { set: 'navT', sub: 'Customers · Orders' },
@@ -147,6 +157,8 @@ Motion.scene({
            { pulse: 'ped-4-3', tone: 'bad' }, { show: 'nRI' }] },
 
     { title: 'Queries: questions for your data',
+      estado: 'inferido', fuente: [sample, ms('introduction-to-queries'), ms('examples-of-query-criteria')],
+      motivo: "Only $1,500 and $2,200 exceed $1,000 in the orders table.",
       say: '**Queries** answer questions: which orders are over a thousand dollars? You design them by dragging fields, or write **SQL**. The result is computed on the spot, from current data.',
       do: [{ hide: [...row('ped', 4), 'nRI'] }, { unhighlight: '*', with: true }, { set: 'navT', tone: 'plain', with: true },
            { show: 'qry' }, { show: ['aq1', 'aq2'] }, { flow: 'aq1' }, { flow: 'aq2', with: true }, { line: 'qry', n: 3 },
@@ -154,7 +166,8 @@ Motion.scene({
            { highlight: ['ped-1-2', 'ped-2-2'], tone: 'ok' }, { set: 'navQ', sub: 'Big orders', tone: 'accent' }] },
 
     { title: 'Forms: screens for data entry',
-      say: '**Forms** are screens to enter and edit one record at a time, without touching the table. There is no Save button: Access saves when you move to the next record.',
+      estado: 'verificado', fuente: [sample, basics, ms('ways-to-add-edit-and-delete-records')],
+      say: 'This **form** edits one order at a time. When you move to the next record, Access saves valid changes to the underlying table.',
       do: [{ hide: ['qry', 'aq1', 'aq2', 'aqr', 'resT', ...all('res')] }, { unhighlight: '*', with: true }, { set: 'navQ', tone: 'plain', with: true },
            { show: 'form' }, { set: 'form', typed: 1, dur: 2.5, ease: 'linear' },
            { set: 'ped-4-1', label: 'Feb 20', dur: .01 }, { set: 'ped-4-2', label: '$950', dur: .01, with: true },
@@ -163,19 +176,23 @@ Motion.scene({
            { highlight: row('ped', 4), tone: 'ok' }, { set: 'navF', sub: 'Orders', tone: 'accent' }, { show: 'nSave' }] },
 
     { title: 'Reports: to print and share',
+      estado: 'inferido', fuente: [sample, basics, ms('set-print-options-in-access')],
+      motivo: "The five accepted orders add up to $3,000 + $1,550 + $1,500 = $6,050.",
       say: '**Reports** group and total your data for presenting: sales by customer, with a grand total. Print them, or export them to **PDF** to share.',
       do: [{ hide: ['form', 'af', 'nSave'] }, { unhighlight: '*', with: true }, { set: 'navF', tone: 'plain', with: true },
            { show: 'rep' }, { show: ['ar1', 'ar2'] }, { flow: 'ar1' }, { flow: 'ar2', with: true },
            { set: 'rep', typed: 1, dur: 2.5, ease: 'linear' }, { set: 'navR', sub: 'Sales by customer', tone: 'accent' }, { show: 'nPdf' }] },
 
     { title: 'Macros and VBA: automate',
-      say: '**Macros** and **VBA** code automate tasks. For example, one button that runs the monthly query and saves the report as a PDF: ten clicks become one.',
+      estado: 'verificado', fuente: [sample, ms('introduction-to-access-programming'), 'https://learn.microsoft.com/en-us/office/vba/api/access.docmd.outputto'],
+      say: '**Macros** and **VBA** code automate tasks. For example, one button that runs the monthly query and saves the report as a PDF. Access prompts for the output path.',
       do: [{ hide: ['rep', 'ar1', 'ar2', 'nPdf', 'pedT', ...all('ped'), 'cliT', ...all('cli'), 'rel', 'one', 'many'] },
            { set: 'navR', tone: 'plain', with: true }, { show: 'btn', fx: 'zoom' }, { show: 'vba' },
            { show: 'abtn' }, { flow: 'abtn', label: 'click' }, { line: 'vba', n: 2 }, { line: 'vba', n: 3 },
            { set: 'navM', sub: 'Month end', tone: 'accent' }, { set: 'navR', tone: 'ok', with: true }, { show: 'nMacro' }] },
 
     { title: 'External data: Excel, SharePoint, SQL Server',
+      estado: 'verificado', fuente: [ms('import-or-link-to-data-in-an-excel-workbook'), ms('import-link-or-move-data-to-sharepoint'), ms('import-or-link-to-data-in-an-sql-server-database')],
       say: 'Access connects to other data. You can **import** or **link** Excel sheets, SharePoint lists and databases like **SQL Server**. A link reads the data where it lives, without copying it.',
       do: [{ hide: ['btn', 'vba', 'abtn', 'nMacro'] }, { set: ['navM', 'navR'], tone: 'plain', with: true },
            { show: ['xls', 'shp', 'sql'], stagger: .15 }, { show: ['lx', 'ls', 'lq'], stagger: .12 },
@@ -183,6 +200,8 @@ Motion.scene({
            { set: 'navT', sub: 'local and linked', tone: 'accent' }, { show: 'nLink' }] },
 
     { title: 'When to use Access?',
+      estado: 'inferido', fuente: [ms('ways-to-share-an-access-desktop-database'), 'https://support.microsoft.com/en-gb/excel/using-access-or-excel-to-manage-your-data', 'https://support.microsoft.com/en-gb/access/access-specifications'],
+      motivo: "A recommendation for this team and its related data. Concurrency and deployment needs may change the choice.",
       say: 'Use Access when your data has **several related tables** and a small team uses it on Windows. For a simple list, Excel is enough; for many users or a web app, use a server.',
       do: [{ hide: ext }, { set: 'navT', tone: 'plain', sub: '', with: true },
            { show: cmp, stagger: .2 }, { highlight: 'cmpA', tone: 'accent' },

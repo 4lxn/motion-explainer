@@ -104,6 +104,26 @@ document.addEventListener('DOMContentLoaded', () => {
   svg.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, clientX: r.left + 5, clientY: r.top + 5 }));
   run(1.5);
   ok('double-click on the background fits again', p.ucam === null);
+  // A phone uses real pointer pairs. Pinching also pans when the midpoint moves.
+  const touch = (type, id, x) => svg.dispatchEvent(new PointerEvent('pointer' + type, {
+    pointerType: 'touch', pointerId: id, clientX: x, clientY: cy, bubbles: true, button: 0,
+  }));
+  touch('down', 7, cx - 50);
+  touch('down', 8, cx + 50);
+  touch('move', 8, cx + 150);
+  p.render();
+  ok('pinch doubles the zoom', !!p.ucam && near(p.ucam.w, C.W / 2));
+  const atMidpoint = p.toSvg(cx + 50, cy);
+  ok('pinch keeps the content anchored under both fingers', Math.abs(atMidpoint.x - C.W / 2) < 2);
+  touch('up', 8, cx + 150);
+  const before = p.cam().x;
+  touch('move', 7, cx - 30);
+  ok('pan continues with one finger', p.cam().x < before && near(p.cam().w, C.W / 2));
+  touch('cancel', 7, cx - 30);
+  const after = p.cam().x;
+  touch('move', 7, cx);
+  ok('cancelling a gesture clears the drag', near(p.cam().x, after) && !document.getElementById('stage').classList.contains('panning'));
+  p.fitView(); run(1.5);
   const seg = document.querySelectorAll('.seg')[2].getBoundingClientRect(), tl = document.getElementById('tl');
   tl.dispatchEvent(new PointerEvent('pointerdown', { clientX: seg.left + seg.width / 2, clientY: seg.top + 2, pointerId: 2, bubbles: true }));
   tl.dispatchEvent(new PointerEvent('pointerup', { pointerId: 2, bubbles: true }));
