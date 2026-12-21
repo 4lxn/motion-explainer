@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-FrccQaOaCK0lRVOL4oJg4AY7uC8aCmtSrdg7uqLa8Bg=' 'sha256-GAwF69QJ6uap0H/G78rTgLaZVEl5FJpe03cwT2J5Xls='; style-src 'sha256-WS5kmmmJC4LFn343IoFOlZ9rDtvu8O/z3uQyMGqNgX0='; img-src data:; media-src data:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-FrccQaOaCK0lRVOL4oJg4AY7uC8aCmtSrdg7uqLa8Bg=' 'sha256-d3ilZYaxgQslDBiXtRgrwmkEi1fhhZv12S78CAIxZtM='; style-src 'sha256-WS5kmmmJC4LFn343IoFOlZ9rDtvu8O/z3uQyMGqNgX0='; img-src data:; media-src data:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Explainer</title>
 <link rel="icon" href="data:,">
@@ -2629,9 +2629,16 @@ window.Motion = { scene, compile, stateAt, portrait, version: 2 };
 const demo = { archivo: 'showcase.scene.js', titulo: 'Fictional release', ubicacion: 'Demo terminal, stage times, status screen and daily error series', primaria: true };
 const pushDocs = { url: 'https://git-scm.com/docs/git-push', titulo: 'Git · git push', ubicacion: 'Description' };
 
+const before = [14, 11, 9, 12], after = [6, 4, 3, 2];
+const total = times => times.reduce((sum, t) => sum + t, 0);
+const stages = ['build', 'test', 'scan', 'ship'], labels = ['Build', 'Test', 'Scan', 'Deploy'];
+const icons = ['package', 'check', 'shield', 'rocket'], colors = ['teal', 'info', 'ok', 'accent'];
+const route = ['a1', 'a2', 'a3', 'a4'];
+
 Motion.scene({
   detalle: 'medio', investigacion: 1, grafica: 'extra rico', permitirNoVerificado: false,
   title: 'From git push to production',
+  subtitle: 'Where did the 31 minutes go? Follow the same four jobs through two simulated runs.',
   theme: 'hud',
   backdrop: 'grid',
   elements: [
@@ -2643,16 +2650,15 @@ Motion.scene({
     { id: 'repo', type: 'box', x: 1250, y: 330, w: 220, h: 120, icon: 'git-branch', label: 'Repository', tone: 'accent' },
     { id: 'push', type: 'arrow', from: 'term', to: 'repo', label: 'push', glow: true },
 
-    { id: 'build', type: 'box', x: 420, y: 640, w: 220, h: 120, icon: 'package', label: 'Build' },
-    { id: 'test', type: 'box', x: 800, y: 640, w: 220, h: 120, icon: 'check', label: 'Test' },
-    { id: 'ship', type: 'box', x: 1180, y: 640, w: 220, h: 120, icon: 'rocket', label: 'Deploy', tone: 'accent', fx: 'bounce' },
-    { id: 'a1', type: 'arrow', from: 'repo', to: 'build', bend: .35 },
-    { id: 'a2', type: 'arrow', from: 'build', to: 'test' },
-    { id: 'a3', type: 'arrow', from: 'test', to: 'ship', glow: true },
-
-    { id: 'times', type: 'chart', kind: 'bar', x: 800, y: 270, w: 640, h: 260, data: [14, 11, 9, 12],
-      labels: ['build', 'test', 'scan', 'deploy'], fmt: '{} min', max: 16 },
-    { id: 'saved', type: 'text', x: 800, y: 455, text: 'Example totals · 46 min before, 15 min after', size: 26, tone: 'fg' },
+    ...stages.map((id, i) => ({ id, type: 'box', x: 260 + i * 360, y: 669, w: 250, h: 152,
+      icon: icons[i], label: labels[i], sub: before[i] + ' min', size: 29, subSize: 21, tone: colors[i] })),
+    ...route.map((id, i) => ({ id, type: 'arrow', from: i ? stages[i - 1] : 'repo', to: stages[i], glow: i === 3 })),
+    { id: 'counter', type: 'text', x: 922, y: 305, size: 56, weight: 750,
+      text: 'First run  ·  ' + total(before) + ' minutes', tone: 'fg' },
+    { id: 'times', type: 'chart', kind: 'bar', x: 800, y: 262, w: 1050, h: 274, data: before,
+      labels, fmt: '{} min', max: 16 },
+    { id: 'saved', type: 'text', x: 800, y: 484, size: 40, tone: 'fg', markTone: 'ok',
+      text: total(before) + ' → ' + total(after) + ' minutes   ·   ' + (total(before) - total(after)) + ' saved' },
 
     { id: 'site', type: 'frame', kind: 'browser', x: 800, y: 330, w: 720, h: 380, title: 'status.example.com' },
     { id: 'okicon', type: 'icon', name: 'shield-check', x: 800, y: 270, size: 72, tone: 'ok', fx: 'bounce' },
@@ -2666,7 +2672,7 @@ Motion.scene({
   steps: [
     { title: 'A release in six steps',
       estado: 'verificado', fuente: demo,
-      say: 'Follow a **fictional release** from one commit through the build, tests, deployment and a status check.',
+      say: 'A **simulated release** takes 46 minutes. The next run takes 15. Which stage saves the most time?',
       do: [{ show: 'dust', dur: 1.2 }, { show: 'hero', with: true }] },
 
     { title: 'Push',
@@ -2675,28 +2681,30 @@ Motion.scene({
       do: [{ hide: 'hero' }, { show: 'term' }, { set: 'term', typed: 1, dur: 2.6, ease: 'linear' },
            { show: 'repo', fx: 'zoom' }, { show: 'push' }, { flow: 'push' }] },
 
-    { title: 'The pipeline',
-      estado: 'verificado', fuente: demo,
-      say: 'The repository starts a pipeline: **build** the package, **test** it, then **deploy** it.',
-      do: [{ hide: ['term', 'push'] }, { show: ['build', 'test', 'ship'], stagger: .18 },
-           { show: ['a1', 'a2', 'a3'], stagger: .15 }, { flow: ['a1', 'a2', 'a3'] }, { pulse: 'ship' }] },
+    { title: 'Four jobs in sequence',
+      estado: 'inferido', fuente: demo, motivo: 'The four jobs run in series. The first run takes 14 + 11 + 9 + 12 = 46 minutes.',
+      say: 'The pipeline builds, tests, scans and deploys. Each job waits for the last one to finish. Their times add up to **46 minutes**.',
+      do: [{ hide: ['term', 'push'] }, { move: 'repo', x: 260, y: 305 }, { show: stages, stagger: .14 },
+           { show: route, stagger: .12 }, { flow: route }, { show: 'counter' }] },
 
-    { title: 'Faster with a cache',
+    { title: 'Where the time went',
       estado: 'inferido', fuente: demo,
-      motivo: "The two illustrative serial totals are 14 + 11 + 9 + 12 = 46 and 6 + 4 + 3 + 2 = 15 minutes.",
-      say: 'In this simulated run, we add a scan and compare four serial stages before and after caching. The example totals drop from 46 to 15 minutes.',
-      do: [{ hide: ['repo', 'a1'] }, { show: 'times' }, { set: 'times', data: [6, 4, 3, 2], dur: 1.4, ease: 'elastic', at: 2 },
-           { show: 'saved', fx: 'words', with: true }, { set: 'saved', mark: 1, dur: .8 }] },
+      motivo: 'The second run takes 6 + 4 + 3 + 2 = 15 minutes. The four savings are 8, 7, 6 and 10 minutes, or 31 in total.',
+      say: 'The same four jobs now finish in **15 minutes**. Deploy saves the most, dropping from twelve minutes to two. The chart tells us where time changed. It cannot tell us why.',
+      do: [{ hide: ['repo', 'a1', 'counter'] }, { show: 'times' },
+           { set: 'times', data: after, dur: 1.4, ease: 'smooth', at: 2 },
+           ...stages.map((id, i) => ({ set: id, sub: before[i] + ' → ' + after[i] + ' min', with: true, dur: 1.4 })),
+           { show: 'saved', fx: 'words' }, { set: 'saved', mark: 1, dur: .8 }, { pulse: 'ship', tone: 'accent' }] },
 
     { title: 'Check the release',
       estado: 'verificado', fuente: demo,
-      say: 'After deploy, the status page should say everything is healthy.',
+      say: 'Our example status page reports that all systems are operational. That is a snapshot. What happens over the next seven days?',
       do: [{ hide: ['times', 'saved'] }, { show: 'site' }, { show: 'okicon' }, { show: 'oktext' }, { set: 'oktext', mark: 1 }] },
 
     { title: 'Shipped',
       estado: 'verificado', fuente: demo,
       say: 'In this example, the error rate rose on Wednesday but ended the week lower, at 0.5%.',
-      do: [{ hide: ['site', 'okicon', 'oktext', 'build', 'test', 'ship', 'a2', 'a3'] }, { show: 'errs' },
+      do: [{ hide: ['site', 'okicon', 'oktext', ...stages, ...route.slice(1)] }, { show: 'errs' },
            { show: 'done' }, { show: 'pop', with: true, dur: 1.4 }] },
   ],
 });

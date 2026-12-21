@@ -23,7 +23,9 @@ const prof = path.join(tmp, 'profile');
 // on a port, so no other local program can drive this browser while it records.
 const proc = spawn(chrome, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--hide-scrollbars',
   '--force-prefers-no-reduced-motion', '--mute-audio', `--user-data-dir=${prof}`, '--remote-debugging-pipe', `--window-size=${W},${H}`,
-  `--force-device-scale-factor=${scale}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
+  `--force-device-scale-factor=${scale}`, 'about:blank'], {
+  // Linux Chrome drops .com.google.Chrome.* scratch files in TMPDIR/cwd: keep them inside the throwaway folder.
+  cwd: tmp, env: { ...process.env, TMPDIR: tmp }, stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
 // Some Chrome builds never exit on their own, and their helpers outlive the main process: stop everything using
 // this throwaway profile, then remove it.
 const stopChrome = () => {
