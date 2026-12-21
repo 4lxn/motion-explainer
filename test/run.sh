@@ -236,7 +236,13 @@ if command -v ffmpeg >/dev/null && command -v ffprobe >/dev/null; then
   # Value: protects=a GIF is scaled to the documented 960 px default and record's summary line reports that width, not the
   #   1600x1000 capture; fails_when=the scale filter or default changes, or the summary reverts to W x H; why_new=the GIF was
   #   only checked to be non-empty; seam=none
-  gifsum=$(TMPDIR=$rtmp MOTION_FPS=5 "$ROOT/bin/motion" record "$tmp/rec/talk.html" "$tmp/rec/talk.gif" 2 2> /dev/null || true)
+  # On Linux an absolute profile temp path this long used to abort Chrome at startup.
+  giftmp=$rtmp
+  if [ "$(uname -s)" = Linux ]; then
+    giftmp="$rtmp/nested-project-with-a-long-temporary-directory-for-recordings"
+    mkdir "$giftmp"
+  fi
+  gifsum=$(TMPDIR=$giftmp MOTION_FPS=5 "$ROOT/bin/motion" record "$tmp/rec/talk.html" "$tmp/rec/talk.gif" 2 2> /dev/null || true)
   got=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$tmp/rec/talk.mp4" 2>/dev/null || true)
   size=$(ffprobe -v error -select_streams v -show_entries stream=width,height -of csv=p=0 "$tmp/rec/talk.mp4" 2>/dev/null || true)
   aud=$(ffprobe -v error -select_streams a -show_entries stream=codec_name -of csv=p=0 "$tmp/rec/talk.mp4" 2>/dev/null || true)
@@ -246,6 +252,15 @@ if command -v ffmpeg >/dev/null && command -v ffprobe >/dev/null; then
     echo "ok   record: MP4 with narration (${got}s of ${want}s), GIF of one step at 960 px (and the summary says so)"
   else
     echo "FAIL record (size '$size', audio '$aud', duration '$got' vs '$want', GIF '$gsize', summary '$gifsum')"; fail=1
+  fi
+  printf '#!/bin/sh\nexit 19\n' > "$tmp/rec/quit-chrome"
+  chmod +x "$tmp/rec/quit-chrome"
+  rc=0
+  out=$(cd "$tmp/rec" && TMPDIR=$rtmp MOTION_CHROME=./quit-chrome "$M" record talk.html quit.mp4 2>&1) || rc=$?
+  if [ "$rc" = 1 ] && [ "$out" = 'record: Chrome exited unexpectedly (code 19)' ] && [ ! -e "$tmp/rec/quit.mp4" ]; then
+    echo "ok   record reports an early browser exit, including with a relative browser path"
+  else
+    echo "FAIL record early exit ($rc): $out"; fail=1
   fi
   out=$(TMPDIR=$rtmp "$ROOT/bin/motion" record "$tmp/rec/talk.html" 9-12 2>&1 || true)
   printf '%s\n' "$out" | grep -q 'out of range; the explainer has steps 1-2' && echo "ok   record rejects a step range past the end" || { echo "FAIL record range"; printf '%s\n' "$out"; fail=1; }

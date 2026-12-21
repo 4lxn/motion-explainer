@@ -17,18 +17,24 @@ const part = path.join(path.dirname(path.resolve(out)), `.${path.basename(out)}.
 let encoder = null, exitSignal = 0;
 const die = msg => { console.error(`record: ${msg}`); process.exit(1); };
 
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'motion-record-'));
+const tmp = fs.mkdtempSync(path.join(path.resolve(os.tmpdir()), 'motion-record-'));
 const prof = path.join(tmp, 'profile');
 // --remote-debugging-pipe: Chrome reads commands on fd 3 and answers on fd 4, NUL-separated JSON. Nothing listens
 // on a port, so no other local program can drive this browser while it records.
-const proc = spawn(chrome, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--hide-scrollbars',
+const browser = chrome.includes(path.sep) ? path.resolve(chrome) : chrome;
+const proc = spawn(browser, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--hide-scrollbars',
   '--force-prefers-no-reduced-motion', '--mute-audio', `--user-data-dir=${prof}`, '--remote-debugging-pipe', `--window-size=${W},${H}`,
   `--force-device-scale-factor=${scale}`, 'about:blank'], {
-  // Linux Chrome drops .com.google.Chrome.* scratch files in TMPDIR/cwd: keep them inside the throwaway folder.
-  cwd: tmp, env: { ...process.env, TMPDIR: tmp }, stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
+  // Keep scratch files in the private working directory. A long absolute TMPDIR can push
+  // Chrome's Linux SingletonSocket past the Unix socket path limit before the first frame.
+  cwd: tmp, env: { ...process.env, TMPDIR: process.platform === 'linux' ? '.' : tmp },
+  stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
 // Some Chrome builds never exit on their own, and their helpers outlive the main process: stop everything using
 // this throwaway profile, then remove it.
+let stopping = false;
 const stopChrome = () => {
+  if (stopping) return;
+  stopping = true;
   try { proc.kill('SIGKILL'); } catch {}
   spawnSync('pkill', ['-f', prof]);
 };
@@ -50,6 +56,9 @@ if (process.platform === 'darwin') spawn('caffeinate', ['-d', '-i', '-w', String
 
 const [toChrome, fromChrome] = [proc.stdio[3], proc.stdio[4]];
 proc.on('error', e => die(`could not start Chrome: ${e.message}`));
+proc.once('exit', (code, signal) => {
+  if (!stopping && !exitSignal) die(`Chrome exited unexpectedly (${signal || 'code ' + code})`);
+});
 toChrome.on('error', () => {});  // a dead Chrome is reported by the timeout below
 let seq = 0, buf = '';
 const waiting = new Map();
